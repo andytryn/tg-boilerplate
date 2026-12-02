@@ -7,10 +7,12 @@ CREATE TABLE IF NOT EXISTS roles (
 
 -- migration: 002-seed-default-roles
 INSERT OR IGNORE INTO roles (name, description) VALUES
-  ('super_admin', 'Full access to account administration and bot controls'),
-  ('moderator', 'Review and verify account requests');
+  ('super_admin', 'Full access to account administration and bot controls');
 
 -- migration: 003-rename-moderator-to-reviewer
 UPDATE roles
 SET name = 'reviewer', description = 'Review and verify account requests'
 WHERE name = 'moderator';
+
+-- migration: 004-remove-default-reviewer-role
+DELETE FROM roles WHERE name IN ('moderator', 'reviewer');

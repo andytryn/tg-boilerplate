@@ -26,20 +26,10 @@ class MemoryUserRepository implements UserRepository {
       description: "Full access",
       permissions: Object.values(PERMISSIONS),
     },
-    {
-      id: 2,
-      name: "reviewer",
-      description: "Review users",
-      permissions: [
-        PERMISSIONS.VERIFICATION_READ,
-        PERMISSIONS.VERIFICATION_VERIFY,
-        PERMISSIONS.VERIFICATION_REJECT,
-      ],
-    },
   ];
   private readonly customPermissions: PermissionDefinition[] = [];
   private readonly assignedRoles = new Map<number, Set<number>>();
-  private nextRoleId = 3;
+  private nextRoleId = 2;
   private nextPermissionId = Object.values(PERMISSIONS).length + 1;
 
   findByTelegramId(telegramId: number): User | null {
@@ -319,6 +309,9 @@ describe("UserService", () => {
     assert.equal(service.countPendingRequests(100), 1);
     assert.equal(service.isTrustedAdmin(100), true);
     assert.equal(service.isTrustedAdmin(200), false);
+    assert.deepEqual(service.listAssignedRoles(100, 100), [1]);
+    assert.deepEqual(service.listAssignedRoles(100, 200), []);
+    assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_READ), false);
   });
 
   it("allows an authorized administrator to approve a pending account and audits it", () => {
@@ -375,7 +368,7 @@ describe("UserService", () => {
     assert.equal(service.countPendingRequests(100), 1);
   });
 
-  it("assigns any role dynamically to verified users and audits the role name", () => {
+  it("assigns a dynamically created role to verified users and audits its name", () => {
     const repository = new MemoryUserRepository();
     const service = new UserService(repository, 100);
     register(service, 100, "Administrator");
@@ -383,8 +376,16 @@ describe("UserService", () => {
     register(service, 300, "Pending");
     service.moderate(100, 200, "verify");
 
-    const reviewer = service.findRole(100, 2);
-    assert.ok(reviewer);
+    const reviewer = service.createRole(100, "reviewer", "Review users");
+    const verifyPermission = service
+      .listPermissions(100)
+      .find((item) => item.name === PERMISSIONS.VERIFICATION_VERIFY);
+    const readPermission = service
+      .listPermissions(100)
+      .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
+    assert.ok(verifyPermission && readPermission);
+    service.setRolePermissionById(100, reviewer.id, verifyPermission.id, true);
+    service.setRolePermissionById(100, reviewer.id, readPermission.id, true);
     service.assignRole(100, 200, reviewer.id);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), true);
     assert.deepEqual(service.listAssignedRoles(100, 200), [reviewer.id]);
@@ -415,16 +416,16 @@ describe("UserService", () => {
     assert.equal(register(service, 300, "Pending again").status, "pending");
   });
 
-  it("lists only verified users who can read verification requests", () => {
+  it("lists only verified users whose explicitly assigned roles have review permissions", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     register(service, 100, "Administrator");
     register(service, 200, "Reviewer");
     register(service, 300, "Pending user");
     service.moderate(100, 200, "verify");
-    service.assignRole(100, 200, 2);
     register(service, 400, "Read-only admin");
     service.moderate(100, 400, "verify");
-    const reviewer = service.findRole(100, 2);
+    const reviewer = service.createRole(100, "reviewer", "Review requests");
+    const reader = service.createRole(100, "reader", "Read requests");
     const readPermission = service
       .listPermissions(100)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
@@ -434,27 +435,30 @@ describe("UserService", () => {
     const rejectPermission = service
       .listPermissions(100)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_REJECT);
-    assert.ok(reviewer && readPermission && verifyPermission && rejectPermission);
-    service.setRolePermissionById(100, reviewer.id, verifyPermission.id, false);
-    service.setRolePermissionById(100, reviewer.id, rejectPermission.id, false);
-    service.assignRole(100, 400, reviewer.id);
+    assert.ok(readPermission && verifyPermission && rejectPermission);
+    service.setRolePermissionById(100, reviewer.id, readPermission.id, true);
+    service.setRolePermissionById(100, reviewer.id, verifyPermission.id, true);
+    service.setRolePermissionById(100, reviewer.id, rejectPermission.id, true);
+    service.setRolePermissionById(100, reader.id, readPermission.id, true);
+    service.assignRole(100, 200, reviewer.id);
+    service.assignRole(100, 400, reader.id);
 
-    assert.deepEqual(service.listVerificationReviewers(), [100]);
+    assert.deepEqual(service.listVerificationReviewers(), [100, 200]);
   });
 
   it("lists roles and permissions and controls role permission changes by database ID", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     register(service, 100, "Administrator");
-    assert.equal(service.listRoles(100).length, 2);
+    assert.equal(service.listRoles(100).length, 1);
     assert.equal(service.listPermissions(100).length, 5);
-    const reviewer = service.findRole(100, 2);
+    const reviewer = service.createRole(100, "reviewer", "Review requests");
     const blockPermission = service
       .listPermissions(100)
       .find((item) => item.name === PERMISSIONS.USERS_BLOCK);
     const managePermission = service
       .listPermissions(100)
       .find((item) => item.name === PERMISSIONS.ROLES_MANAGE);
-    assert.ok(reviewer && blockPermission && managePermission);
+    assert.ok(blockPermission && managePermission);
     service.setRolePermissionById(100, reviewer.id, blockPermission.id, true);
     assert.equal(
       service.findRole(100, reviewer.id)?.permissions.includes(PERMISSIONS.USERS_BLOCK),
@@ -482,26 +486,27 @@ describe("UserService", () => {
     register(service, 100, "Administrator");
     const member = register(service, 200, "Member");
     service.moderate(100, member.telegramId, "verify");
-    const reviewer = service.findRole(100, 2);
-    assert.ok(reviewer);
-    service.assignRole(100, member.telegramId, reviewer.id);
-
     const role = service.createRole(100, "content_editor", "Manage editorial content");
     const permission = service.createPermission(100, "content:edit", "Edit content");
+    const panelPermission = service
+      .listPermissions(100)
+      .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
+    assert.ok(panelPermission);
     assert.equal(role.name, "content_editor");
     assert.equal(permission.name, "content:edit");
     service.setRolePermissionById(100, role.id, permission.id, true);
+    service.setRolePermissionById(100, role.id, panelPermission.id, true);
     assert.equal(service.findRole(100, role.id)?.permissions.includes(permission.name), true);
     service.assignRole(100, member.telegramId, role.id);
-    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [reviewer.id, role.id]);
+    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [role.id]);
     assert.throws(() => service.deleteRole(100, role.id), /remove this role/i);
-    assert.throws(() => service.deleteRole(100, reviewer.id), /remove this role/i);
     assert.throws(
       () => service.updateRole(100, role.id, "renamed_role", "Description"),
       /assigned roles/i,
     );
 
     service.setRolePermissionById(100, role.id, permission.id, false);
+    service.setRolePermissionById(100, role.id, panelPermission.id, false);
     service.assignRole(100, member.telegramId, role.id);
     service.deleteRole(100, role.id);
     service.updatePermission(100, permission.id, "content:publish", "Publish content");
@@ -542,8 +547,7 @@ describe("UserService", () => {
     const service = new UserService(repository, 100);
     register(service, 100, "Administrator");
     register(service, 200, "Pending");
-    const reviewer = service.findRole(100, 2);
-    assert.ok(reviewer);
+    const reviewer = service.createRole(100, "reviewer", "Review users");
     assert.throws(() => service.assignRole(100, 200, reviewer.id), /verified/i);
     assert.throws(() => service.assignRole(100, 100, 2), /cannot change/i);
     assert.throws(() => service.assignRole(100, 200, 1), /super_admin/i);

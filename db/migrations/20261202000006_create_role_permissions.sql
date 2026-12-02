@@ -11,16 +11,6 @@ SELECT roles.id, permissions.id
 FROM roles CROSS JOIN permissions
 WHERE roles.name = 'super_admin';
 
-INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
-SELECT roles.id, permissions.id
-FROM roles CROSS JOIN permissions
-WHERE roles.name = 'moderator'
-  AND permissions.name IN (
-    'verification:read',
-    'verification:verify',
-    'verification:reject'
-  );
-
 -- migration: 003-seed-reviewer-role-permissions
 INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
 SELECT roles.id, permissions.id
@@ -31,3 +21,7 @@ WHERE roles.name = 'reviewer'
     'verification:verify',
     'verification:reject'
   );
+
+-- migration: 004-remove-default-reviewer-role-permissions
+DELETE FROM role_permissions
+WHERE role_id IN (SELECT id FROM roles WHERE name IN ('moderator', 'reviewer'));
