@@ -1,0 +1,581 @@
+import { InlineKeyboard, type Bot } from "grammy";
+import type { Context } from "grammy";
+import type { UserService } from "../../application/user-service.js";
+import type { ModerationAction, Permission, UserStatus } from "../../domain/user.js";
+import { t, type TranslationKey } from "./i18n.js";
+import { isPrivateChat, notifyUser } from "./shared.js";
+
+const PAGE_SIZE = 5;
+
+function languageFor(context: Context, users: UserService): "id" | "en" {
+  return context.from ? users.getLanguage(context.from.id) : "id";
+}
+
+function statusLabel(status: UserStatus, language: "id" | "en"): string {
+  const key = {
+    pending: "statusPending",
+    verified: "statusVerified",
+    rejected: "statusRejected",
+    blocked: "statusBlocked",
+  }[status] as TranslationKey;
+  return t(language, key) as string;
+}
+
+function statusTitle(status: UserStatus, language: "id" | "en"): string {
+  const key = {
+    pending: "pendingTitle",
+    verified: "activeTitle",
+    rejected: "rejectedTitle",
+    blocked: "blockedTitle",
+  }[status] as TranslationKey;
+  return t(language, key) as string;
+}
+
+function requireAdmin(context: Context, users: UserService): boolean {
+  return Boolean(context.from && isPrivateChat(context) && users.isTrustedAdmin(context.from.id));
+}
+
+async function showUserCategories(context: Context, users: UserService): Promise<void> {
+  if (!requireAdmin(context, users) || !context.from) {
+    await context.answerCallbackQuery({
+      text: t(languageFor(context, users), "accessDenied"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const keyboard = new InlineKeyboard()
+    .text(t(language, "activeUserTitle"), "admin:list:verified:0")
+    .text(t(language, "pendingUserTitle"), "admin:pending:0")
+    .row()
+    .text(t(language, "rejectedUserTitle"), "admin:list:rejected:0")
+    .text(t(language, "blockedUserTitle"), "admin:list:blocked:0")
+    .row()
+    .text(t(language, "back"), "admin:home");
+  await context.editMessageText(t(language, "userMenu"), { reply_markup: keyboard });
+  await context.answerCallbackQuery();
+}
+
+async function showRoles(context: Context, users: UserService): Promise<void> {
+  if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+    await context.answerCallbackQuery({
+      text: t(languageFor(context, users), "rolePermissionManage"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const roles = users.listRoles(context.from.id);
+  const keyboard = new InlineKeyboard();
+  for (const role of roles) {
+    const label =
+      role.name === "super_admin"
+        ? t(language, "mainAdminRole")
+        : t(language, "moderatorRoleLabel");
+    const memberCount = users.countRoleMembers(context.from.id, role.name);
+    keyboard
+      .text(
+        `${role.name === "super_admin" ? "👑" : "🎭"} ${label} · ${memberCount}`,
+        `admin:roles:detail:${role.name}`,
+      )
+      .row();
+  }
+  if (roles.length === 0) {
+    keyboard.text(t(language, "roleMenu"), "admin:roles").row();
+  }
+  keyboard.text(t(language, "back"), "admin:home");
+  await context.editMessageText(
+    `${t(language, "rolesTitle")}\n━━━━━━━━━━━━━━━━━━━━\n${roles.length === 0 ? t(language, "roleEmpty") : ""}`,
+    { reply_markup: keyboard },
+  );
+  await context.answerCallbackQuery();
+}
+
+async function showRoleDetail(
+  context: Context,
+  users: UserService,
+  roleName: string,
+): Promise<void> {
+  if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+    await context.answerCallbackQuery({
+      text: t(languageFor(context, users), "rolePermissionManage"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const role = users.listRoles(context.from.id).find((item) => item.name === roleName);
+  if (!role) {
+    await context.answerCallbackQuery({ text: t(language, "roleNotFound"), show_alert: true });
+    return;
+  }
+  const description =
+    role.name === "super_admin" ? t(language, "roleSuperAdmin") : t(language, "roleModerator");
+  const roleLabel =
+    role.name === "super_admin" ? t(language, "roleNameSuper") : t(language, "roleNameModerator");
+  const permissions = users.listPermissions(context.from.id);
+  const keyboard = new InlineKeyboard();
+  for (const permission of permissions) {
+    const active = role.permissions.includes(permission.name);
+    const label = t(language, permissionTranslationKey(permission.name));
+    keyboard
+      .text(
+        `${active ? "✅" : "▫️"} ${label}`,
+        role.name === "super_admin"
+          ? "admin:roles:locked"
+          : `admin:roleperm:${role.name}:${encodeURIComponent(permission.name)}`,
+      )
+      .row();
+  }
+  keyboard.text(t(language, "back"), "admin:roles");
+  const roleInfo =
+    role.name === "moderator"
+      ? `${description}\n${t(language, "roleMemberCount")(users.countRoleMembers(context.from.id, role.name))}`
+      : description;
+  await context.editMessageText(t(language, "roleDetail")(roleLabel, roleInfo), {
+    reply_markup: keyboard,
+  });
+  await context.answerCallbackQuery();
+}
+
+function permissionTranslationKey(
+  permission: string,
+):
+  | "permissionRead"
+  | "permissionVerify"
+  | "permissionReject"
+  | "permissionBlock"
+  | "permissionRoles" {
+  switch (permission) {
+    case "verification:read":
+      return "permissionRead";
+    case "verification:verify":
+      return "permissionVerify";
+    case "verification:reject":
+      return "permissionReject";
+    case "users:block":
+      return "permissionBlock";
+    default:
+      return "permissionRoles";
+  }
+}
+
+async function showPermissions(context: Context, users: UserService): Promise<void> {
+  if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+    await context.answerCallbackQuery({
+      text: t(languageFor(context, users), "rolePermissionManage"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const roles = users.listRoles(context.from.id);
+  const permissions = users.listPermissions(context.from.id);
+  const lines = permissions.map((permission) => {
+    const label = t(language, permissionTranslationKey(permission.name));
+    const assignedRoles = roles
+      .filter((role) => role.permissions.includes(permission.name))
+      .map((role) =>
+        role.name === "super_admin"
+          ? t(language, "mainAdminRole")
+          : t(language, "moderatorRoleLabel"),
+      );
+    return `• ${permission.name} — ${label}\n  ${language === "id" ? "Role" : "Roles"}: ${assignedRoles.join(", ") || "—"}`;
+  });
+  const keyboard = new InlineKeyboard()
+    .text(t(language, "roleMenu"), "admin:roles")
+    .row()
+    .text(t(language, "back"), "admin:home");
+  await context.editMessageText(
+    `${t(language, "permissionListTitle")}\n━━━━━━━━━━━━━━━━━━━━\n${lines.join("\n") || t(language, "noPermissions")}`,
+    { reply_markup: keyboard },
+  );
+  await context.answerCallbackQuery();
+}
+
+async function showAdminHome(context: Context, users: UserService): Promise<void> {
+  if (!requireAdmin(context, users)) {
+    await context.answerCallbackQuery({
+      text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from?.id ?? 0);
+  const keyboard = new InlineKeyboard().text(t(language, "adminUsers"), "admin:users");
+  if (context.from && users.isSuperAdmin(context.from.id)) {
+    keyboard
+      .row()
+      .text(t(language, "roleMenu"), "admin:roles")
+      .text(t(language, "permissionMenu"), "admin:permissions")
+      .row()
+      .text(t(language, "botSettings"), "admin:bot");
+  }
+  keyboard.row().text(t(language, "backSettings"), "settings:open");
+  await context.editMessageText(t(language, "adminHome"), { reply_markup: keyboard });
+  await context.answerCallbackQuery();
+}
+
+async function showUserList(
+  context: Context,
+  users: UserService,
+  status: UserStatus,
+  page: number,
+  answerCallback = true,
+): Promise<void> {
+  if (!requireAdmin(context, users) || !context.from) {
+    await context.answerCallbackQuery({
+      text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const total = users.countUsers(context.from.id, status);
+  const rows = users.listUsers(context.from.id, status, page * PAGE_SIZE, PAGE_SIZE);
+  const keyboard = new InlineKeyboard();
+  for (const user of rows) {
+    keyboard
+      .text(
+        `${statusLabel(user.status, language)} · ${user.firstName}`.slice(0, 60),
+        `admin:user:${user.telegramId}:${status}:${page}`,
+      )
+      .row();
+  }
+  if (page > 0) keyboard.text(t(language, "previous"), `admin:list:${status}:${page - 1}`);
+  if ((page + 1) * PAGE_SIZE < total)
+    keyboard.text(t(language, "next"), `admin:list:${status}:${page + 1}`);
+  keyboard.row().text(t(language, "back"), "admin:users");
+  const text =
+    total === 0
+      ? `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "emptyList")}`
+      : `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "listPage")(page + 1, total)}`;
+  await context.editMessageText(text, { reply_markup: keyboard });
+  if (answerCallback) await context.answerCallbackQuery();
+}
+
+async function showPending(
+  context: Context,
+  users: UserService,
+  page: number,
+  answerCallback = true,
+): Promise<void> {
+  if (!requireAdmin(context, users) || !context.from) {
+    await context.answerCallbackQuery({
+      text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const total = users.countPendingRequests(context.from.id);
+  const rows = users.listPendingRequests(context.from.id, page * PAGE_SIZE, PAGE_SIZE);
+  const keyboard = new InlineKeyboard();
+  for (const user of rows) {
+    keyboard
+      .text(`⏳ ${user.firstName}`.slice(0, 60), `admin:user:${user.telegramId}:pending:${page}`)
+      .row();
+  }
+  if (page > 0) keyboard.text(t(language, "previous"), `admin:pending:${page - 1}`);
+  if ((page + 1) * PAGE_SIZE < total)
+    keyboard.text(t(language, "next"), `admin:pending:${page + 1}`);
+  keyboard.row().text(t(language, "back"), "admin:users");
+  const pendingTitle = statusTitle("pending", language);
+  await context.editMessageText(
+    total === 0
+      ? `${pendingTitle}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "noPending")}`
+      : `${pendingTitle}\n━━━━━━━━━━━━━━━━━━━━\n${language === "id" ? `Halaman ${page + 1} · Total ${total}` : `Page ${page + 1} · Total ${total}`}\n${t(language, "reviewRequests")}`,
+    { reply_markup: keyboard },
+  );
+  if (answerCallback) await context.answerCallbackQuery();
+}
+
+async function showUserDetail(
+  context: Context,
+  users: UserService,
+  telegramId: number,
+  status: UserStatus,
+  page: number,
+  answerCallback = true,
+): Promise<void> {
+  if (!requireAdmin(context, users) || !context.from) {
+    await context.answerCallbackQuery({
+      text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const user = users.findByTelegramId(telegramId);
+  if (!user) {
+    await context.answerCallbackQuery({ text: t(language, "userMissing"), show_alert: true });
+    return;
+  }
+  const keyboard = new InlineKeyboard();
+  if (status === "pending") {
+    keyboard
+      .text(t(language, "verify"), `admin:action:verify:${telegramId}:${status}:${page}`)
+      .text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`)
+      .row();
+  }
+  if (status === "verified") {
+    keyboard
+      .text(t(language, "unverify"), `admin:action:unverify:${telegramId}:${status}:${page}`)
+      .text(t(language, "block"), `admin:action:block:${telegramId}:${status}:${page}`)
+      .row();
+    if (
+      context.from &&
+      users.isSuperAdmin(context.from.id) &&
+      telegramId !== context.from.id &&
+      !users.isSuperAdmin(telegramId)
+    ) {
+      keyboard
+        .text(
+          users.isModerator(telegramId)
+            ? language === "id"
+              ? "➖ Cabut role moderator"
+              : "➖ Revoke moderator"
+            : language === "id"
+              ? "➕ Jadikan moderator"
+              : "➕ Make moderator",
+          users.isModerator(telegramId)
+            ? `admin:role:revoke:${telegramId}:${page}`
+            : `admin:role:grant:${telegramId}:${page}`,
+        )
+        .row();
+    }
+  }
+  if (status === "rejected") {
+    keyboard.text(t(language, "block"), `admin:action:block:${telegramId}:${status}:${page}`).row();
+  }
+  if (status === "blocked") {
+    keyboard
+      .text(t(language, "unblock"), `admin:action:unblock:${telegramId}:${status}:${page}`)
+      .row();
+  }
+  keyboard.text(
+    t(language, "back"),
+    status === "pending" ? `admin:pending:${page}` : `admin:list:${status}:${page}`,
+  );
+  const text = [
+    t(language, "accountDetail")(user.telegramId),
+    "━━━━━━━━━━━━━━━━━━━━",
+    `${t(language, "name")}: ${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`,
+    `${t(language, "username")}: ${user.username ? `@${user.username}` : "—"}`,
+    `${t(language, "status")}: ${statusLabel(user.status, language)}`,
+    `${t(language, "created")}: ${new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: users.getTimeZone(context.from.id) }).format(new Date(user.createdAt))}`,
+  ].join("\n");
+  await context.editMessageText(text, { reply_markup: keyboard });
+  if (answerCallback) await context.answerCallbackQuery();
+}
+
+async function showBotSettings(context: Context, users: UserService): Promise<void> {
+  if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+    await context.answerCallbackQuery({
+      text: t(context.from ? users.getLanguage(context.from.id) : "id", "onlySuperAdmin"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const keyboard = new InlineKeyboard()
+    .text(t(language, "restart"), "admin:restart")
+    .text(t(language, "shutdown"), "admin:shutdown")
+    .row()
+    .text(t(language, "back"), "admin:home");
+  await context.editMessageText(t(language, "botSettingsTitle"), { reply_markup: keyboard });
+  await context.answerCallbackQuery();
+}
+
+function registerConfirmAction(
+  bot: Bot,
+  users: UserService,
+  action: "restart" | "shutdown",
+  callback: () => Promise<void>,
+): void {
+  bot.callbackQuery(`admin:${action}`, async (context) => {
+    if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "onlySuperAdmin"),
+        show_alert: true,
+      });
+      return;
+    }
+    const language = users.getLanguage(context.from.id);
+    const isRestart = action === "restart";
+    const keyboard = new InlineKeyboard()
+      .text(
+        isRestart ? t(language, "confirmRestart") : t(language, "confirmShutdown"),
+        `admin:${action}:confirm`,
+      )
+      .row()
+      .text(t(language, "back"), "admin:bot");
+    await context.editMessageText(isRestart ? t(language, "confirm") : t(language, "confirmStop"), {
+      reply_markup: keyboard,
+    });
+    await context.answerCallbackQuery();
+  });
+  bot.callbackQuery(`admin:${action}:confirm`, async (context) => {
+    if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "onlySuperAdmin"),
+        show_alert: true,
+      });
+      return;
+    }
+    const language = users.getLanguage(context.from.id);
+    await context.editMessageText(
+      action === "restart" ? t(language, "restarting") : t(language, "shuttingDown"),
+    );
+    await context.answerCallbackQuery();
+    setTimeout(() => {
+      void callback();
+    }, 100);
+  });
+}
+
+export function registerAdminMenu(
+  bot: Bot,
+  users: UserService,
+  onRestart: () => Promise<void>,
+  onShutdown: () => Promise<void>,
+): void {
+  bot.callbackQuery("admin:home", (context) => showAdminHome(context, users));
+  bot.callbackQuery("admin:users", (context) => showUserCategories(context, users));
+  bot.callbackQuery("admin:roles", (context) => showRoles(context, users));
+  bot.callbackQuery(/^admin:roles:detail:(super_admin|moderator)$/, (context) =>
+    showRoleDetail(context, users, String(context.match[1])),
+  );
+  bot.callbackQuery("admin:permissions", (context) => showPermissions(context, users));
+  bot.callbackQuery(/^admin:roleperm:(moderator):(.+)$/, async (context) => {
+    if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+      await context.answerCallbackQuery({
+        text: t(languageFor(context, users), "rolePermissionManage"),
+        show_alert: true,
+      });
+      return;
+    }
+    try {
+      const roleName = String(context.match[1]);
+      const permission = decodeURIComponent(String(context.match[2]));
+      const role = users.listRoles(context.from.id).find((item) => item.name === roleName);
+      if (
+        !role ||
+        !users.listPermissions(context.from.id).some((item) => item.name === permission)
+      ) {
+        throw new Error("Unknown role permission.");
+      }
+      users.setRolePermission(
+        context.from.id,
+        roleName,
+        permission as Permission,
+        !role.permissions.includes(permission as Permission),
+      );
+      await showRoleDetail(context, users, roleName);
+    } catch {
+      await context.answerCallbackQuery({
+        text: t(languageFor(context, users), "actionFailed"),
+        show_alert: true,
+      });
+    }
+  });
+  bot.callbackQuery("admin:roles:locked", async (context) => {
+    const language = users.getLanguage(context.from?.id ?? 0);
+    await context.answerCallbackQuery({
+      text: t(language, "roleLocked"),
+      show_alert: true,
+    });
+  });
+  bot.callbackQuery(/^admin:list:(verified|rejected|blocked):(\d+)$/, async (context) => {
+    const status = String(context.match[1]) as Exclude<UserStatus, "pending">;
+    await showUserList(context, users, status, Number(context.match[2]));
+  });
+  bot.callbackQuery(/^admin:pending:(\d+)$/, (context) =>
+    showPending(context, users, Number(context.match[1])),
+  );
+  bot.callbackQuery(
+    /^admin:user:(\d+):(pending|verified|rejected|blocked):(\d+)$/,
+    async (context) => {
+      await showUserDetail(
+        context,
+        users,
+        Number(context.match[1]),
+        String(context.match[2]) as UserStatus,
+        Number(context.match[3]),
+      );
+    },
+  );
+  bot.callbackQuery(
+    /^admin:action:(verify|reject|unverify|block|unblock):(\d+):(pending|verified|rejected|blocked):(\d+)$/,
+    async (context) => {
+      if (!context.from || !requireAdmin(context, users)) {
+        await context.answerCallbackQuery({
+          text: t(languageFor(context, users), "accessDenied"),
+          show_alert: true,
+        });
+        return;
+      }
+      const action = String(context.match[1]) as ModerationAction;
+      const telegramId = Number(context.match[2]);
+      const requestedStatus = String(context.match[3]) as UserStatus;
+      const page = Number(context.match[4]);
+      const language = users.getLanguage(context.from.id);
+      try {
+        const currentUser = users.findByTelegramId(telegramId);
+        if (!currentUser || currentUser.status !== requestedStatus) {
+          throw new Error("User state changed; reopen the account details.");
+        }
+        const updatedUser = users.moderate(context.from.id, telegramId, action);
+        if (!updatedUser) throw new Error(t(language, "userMissing"));
+        await notifyUser(context, telegramId, action, users.getLanguage(telegramId));
+        if (action === "verify" || action === "reject") {
+          await showPending(context, users, page, false);
+        } else {
+          await showUserDetail(context, users, telegramId, updatedUser.status, page, false);
+        }
+        const resultMessage = {
+          verify: t(language, "actionVerifyDone")(telegramId),
+          reject: t(language, "actionRejectDone")(telegramId),
+          unverify: t(language, "actionUnverifyDone")(telegramId),
+          block: t(language, "actionBlockDone")(telegramId),
+          unblock: t(language, "actionUnblockDone")(telegramId),
+        }[action];
+        await context.answerCallbackQuery({ text: resultMessage });
+      } catch {
+        await context.answerCallbackQuery({ text: t(language, "actionDenied"), show_alert: true });
+      }
+    },
+  );
+  bot.callbackQuery(/^admin:role:(grant|revoke):(\d+):(\d+)$/, async (context) => {
+    if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "roleOnlySuperAdmin"),
+        show_alert: true,
+      });
+      return;
+    }
+    const action = context.match[1] === "grant" ? "role_grant" : "role_revoke";
+    const enabled = action === "role_grant";
+    const targetTelegramId = Number(context.match[2]);
+    const page = Number(context.match[3]);
+    try {
+      users.setModerator(context.from.id, targetTelegramId, enabled);
+      await notifyUser(context, targetTelegramId, action, users.getLanguage(targetTelegramId));
+      await showUserDetail(context, users, targetTelegramId, "verified", page, false);
+      const language = users.getLanguage(context.from.id);
+      await context.answerCallbackQuery({
+        text: enabled
+          ? t(language, "moderatorGranted")(targetTelegramId)
+          : t(language, "moderatorRevoked")(targetTelegramId),
+      });
+    } catch {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "roleChangeFailed"),
+        show_alert: true,
+      });
+    }
+  });
+  bot.callbackQuery("admin:bot", (context) => showBotSettings(context, users));
+  registerConfirmAction(bot, users, "restart", onRestart);
+  registerConfirmAction(bot, users, "shutdown", onShutdown);
+}

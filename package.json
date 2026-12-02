@@ -1,0 +1,32 @@
+{
+  "name": "tg-boilerplate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/**/*.spec.ts",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm format:check"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "dotenv": "18.0.10",
+    "grammy": "1.46.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "pnpm@12.3.4"
+}
