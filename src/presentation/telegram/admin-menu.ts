@@ -7,6 +7,43 @@ import { isPrivateChat, notifyUser } from "./shared.js";
 
 const PAGE_SIZE = 5;
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character] ?? character;
+  });
+}
+
+export function formatAccountDate(timestamp: string, timeZone: string): string {
+  const date = new Date(timestamp);
+  const localDate = new Intl.DateTimeFormat("id-ID", {
+    timeZone,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+  const localTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+  const zone = new Intl.DateTimeFormat("id-ID", {
+    timeZone,
+    timeZoneName: "short",
+  })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName")?.value;
+  return `${localDate} - ${localTime} ${zone ?? timeZone}`;
+}
+
 function languageFor(context: Context, users: UserService): "id" | "en" {
   return context.from ? users.getLanguage(context.from.id) : "id";
 }
@@ -337,7 +374,7 @@ async function showUserDetail(
         .text(
           users.isModerator(telegramId)
             ? t(language, "revokeModeratorLabel")
-            : t(language, "verifyActionLabel"),
+            : t(language, "makeModeratorLabel"),
           users.isModerator(telegramId)
             ? `admin:role:revoke:${telegramId}:${page}`
             : `admin:role:grant:${telegramId}:${page}`,
@@ -357,15 +394,24 @@ async function showUserDetail(
     t(language, "back"),
     status === "pending" ? `admin:pending:${page}` : `admin:list:${status}:${page}`,
   );
-  const text = [
-    t(language, "accountDetail", { id: user.telegramId }),
-    "",
-    `👤 ${t(language, "name")}: ${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`,
-    `🔗 ${t(language, "username")}: ${user.username ? `@${user.username}` : "—"}`,
-    `${t(language, "status")}: ${statusLabel(user.status, language)}`,
-    `🗓️ ${t(language, "created")}: ${new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: users.getTimeZone(context.from.id) }).format(new Date(user.createdAt))}`,
-  ].join("\n");
-  await context.editMessageText(text, { reply_markup: keyboard });
+  const timeZone = users.getTimeZone(context.from.id);
+  const createdAt = formatAccountDate(user.createdAt, timeZone);
+  const rows = [
+    [`🆔 ${t(language, "accountId")}`, String(user.telegramId)],
+    [`👤 ${t(language, "name")}`, `${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`],
+    [`🔗 ${t(language, "username")}`, user.username ? `@${user.username}` : "—"],
+    [`📌 ${t(language, "status")}`, statusLabel(user.status, language)],
+    [`🗓️ ${t(language, "created")}`, createdAt],
+  ];
+  const labelWidth = Math.max(...rows.map(([label]) => label.length));
+  const details = rows
+    .map(
+      ([label, value]) =>
+        `${label.padEnd(labelWidth)} │ ${value.replace(/[\r\n\t]+/g, " ").trim()}`,
+    )
+    .join("\n");
+  const text = `${t(language, "accountDetail")}\n<pre>${escapeHtml(details)}</pre>`;
+  await context.editMessageText(text, { parse_mode: "HTML", reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();
 }
 

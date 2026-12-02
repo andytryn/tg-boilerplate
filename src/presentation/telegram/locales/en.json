@@ -48,7 +48,8 @@
   "block": "🚫 Block",
   "unblock": "↩️ Unblock · return to pending",
   "back": "⬅️ Back",
-  "accountDetail": "👤 Account Details\n🆔 ID: {id}",
+  "accountDetail": "👤 ACCOUNT DETAILS",
+  "accountId": "ID",
   "name": "Name",
   "username": "Username",
   "status": "Status",
@@ -115,6 +116,6 @@
   "statusRejectedMessage": "❌ Request Not Approved\n\nAn administrator has not approved your account request. Contact them if you need more information.",
   "statusBlockedMessage": "🚫 Account Disabled\n\nBot access for this account has been disabled by an administrator.",
   "statusVerifiedMessage": "✅ Your account is active.",
-  "verifyActionLabel": "➕ Make moderator",
+  "makeModeratorLabel": "➕ Make moderator",
   "revokeModeratorLabel": "➖ Revoke moderator role"
 }

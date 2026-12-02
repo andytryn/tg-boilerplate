@@ -48,7 +48,8 @@
   "block": "🚫 Blokir",
   "unblock": "↩️ Buka blokir · kembali ke pending",
   "back": "⬅️ Kembali",
-  "accountDetail": "👤 Detail Akun\n🆔 ID: {id}",
+  "accountDetail": "👤 DETAIL AKUN",
+  "accountId": "ID",
   "name": "Nama",
   "username": "Username",
   "status": "Status",
@@ -115,6 +116,6 @@
   "statusRejectedMessage": "❌ Permintaan Belum Disetujui\n\nAdmin belum menyetujui permintaan akunmu. Hubungi admin jika perlu informasi lebih lanjut.",
   "statusBlockedMessage": "🚫 Akun Dinonaktifkan\n\nAkses bot untuk akun ini telah dinonaktifkan oleh admin.",
   "statusVerifiedMessage": "✅ Akun Anda aktif.",
-  "verifyActionLabel": "➕ Jadikan moderator",
+  "makeModeratorLabel": "➕ Jadikan moderator",
   "revokeModeratorLabel": "➖ Cabut role moderator"
 }
