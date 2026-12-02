@@ -20,6 +20,23 @@ function escapeHtml(value: string): string {
   });
 }
 
+export function formatAlignedAccountRows(rows: [string, string][]): string {
+  const displayWidth = (value: string): number =>
+    [...value].reduce((width, character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      if (codePoint === 0xfe0e || codePoint === 0xfe0f || codePoint === 0x200d) return width;
+      return width + (codePoint > 0x2e7f ? 2 : 1);
+    }, 0);
+  const labelWidth = Math.max(...rows.map(([label]) => displayWidth(label)));
+  return rows
+    .map(([label, value]) => {
+      const padding = " ".repeat(labelWidth - displayWidth(label) + 4);
+      const cleanValue = value.replace(/[\r\n\t]+/g, " ").trim();
+      return `${label}${padding}${cleanValue}`;
+    })
+    .join("\n");
+}
+
 export function formatAccountDate(timestamp: string, timeZone: string): string {
   const date = new Date(timestamp);
   const localDate = new Intl.DateTimeFormat("id-ID", {
@@ -374,7 +391,7 @@ async function showUserDetail(
         .text(
           users.isModerator(telegramId)
             ? t(language, "revokeModeratorLabel")
-            : t(language, "makeModeratorLabel"),
+            : t(language, "roleApprovalLabel"),
           users.isModerator(telegramId)
             ? `admin:role:revoke:${telegramId}:${page}`
             : `admin:role:grant:${telegramId}:${page}`,
@@ -396,20 +413,14 @@ async function showUserDetail(
   );
   const timeZone = users.getTimeZone(context.from.id);
   const createdAt = formatAccountDate(user.createdAt, timeZone);
-  const rows = [
+  const rows: [string, string][] = [
     [`🆔 ${t(language, "accountId")}`, String(user.telegramId)],
     [`👤 ${t(language, "name")}`, `${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`],
     [`🔗 ${t(language, "username")}`, user.username ? `@${user.username}` : "—"],
     [`📌 ${t(language, "status")}`, statusLabel(user.status, language)],
     [`🗓️ ${t(language, "created")}`, createdAt],
   ];
-  const labelWidth = Math.max(...rows.map(([label]) => label.length));
-  const details = rows
-    .map(
-      ([label, value]) =>
-        `${label.padEnd(labelWidth)} │ ${value.replace(/[\r\n\t]+/g, " ").trim()}`,
-    )
-    .join("\n");
+  const details = formatAlignedAccountRows(rows);
   const text = `${t(language, "accountDetail")}\n<pre>${escapeHtml(details)}</pre>`;
   await context.editMessageText(text, { parse_mode: "HTML", reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();

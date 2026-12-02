@@ -116,6 +116,6 @@
   "statusRejectedMessage": "❌ Request Not Approved\n\nAn administrator has not approved your account request. Contact them if you need more information.",
   "statusBlockedMessage": "🚫 Account Disabled\n\nBot access for this account has been disabled by an administrator.",
   "statusVerifiedMessage": "✅ Your account is active.",
-  "makeModeratorLabel": "➕ Make moderator",
+  "roleApprovalLabel": "➕ Make moderator",
   "revokeModeratorLabel": "➖ Revoke moderator role"
 }
