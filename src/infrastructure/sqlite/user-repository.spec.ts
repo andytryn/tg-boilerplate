@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import Database from "better-sqlite3";
-import { describe, it } from "node:test";
 import { resolve } from "node:path";
+import { describe, it } from "node:test";
+import Database from "better-sqlite3";
 import { applyMigrationFile, applyMigrations } from "./migration-runner.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
@@ -38,6 +38,31 @@ describe("SqliteUserRepository", () => {
         ('20261202000008_create_audit_logs:002-index-target-created');
     `);
     applyMigrationFile(database, resolve("db/migrations/20261202000008_create_audit_logs.sql"));
+    database.exec(`
+      CREATE TABLE role_audit_logs (
+        id INTEGER PRIMARY KEY,
+        actor_telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
+        target_telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
+        action TEXT NOT NULL CHECK (action IN ('role_grant', 'role_revoke')),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+      CREATE INDEX role_audit_logs_target_created_at_idx
+        ON role_audit_logs (target_telegram_id, created_at);
+      INSERT INTO role_audit_logs (actor_telegram_id, target_telegram_id, action)
+      VALUES (100, 200, 'role_grant');
+      INSERT INTO schema_migrations (version) VALUES
+        ('20261202000009_create_role_audit_logs:001-create-table'),
+        ('20261202000009_create_role_audit_logs:002-index-target-created');
+    `);
+    applyMigrationFile(
+      database,
+      resolve("db/migrations/20261202000009_create_role_audit_logs.sql"),
+    );
+    assert.equal(
+      (database.prepare("SELECT role_name FROM role_audit_logs").get() as { role_name: string })
+        .role_name,
+      "",
+    );
 
     database
       .prepare(
@@ -48,6 +73,58 @@ describe("SqliteUserRepository", () => {
       { action: "verify" },
       { action: "delete_request" },
     ]);
+    database.close();
+  });
+
+  it("persists dynamic roles, permissions, assignments, cascades, and named role audit entries", () => {
+    const database = new Database(":memory:");
+    database.pragma("foreign_keys = ON");
+    applyMigrations(database, resolve("db/migrations"));
+    const repository = new SqliteUserRepository(database);
+    repository.bootstrapSuperAdmin({
+      telegramId: 100,
+      username: null,
+      firstName: "Admin",
+      lastName: null,
+    });
+    repository.register({ telegramId: 200, username: null, firstName: "User", lastName: null });
+    repository.setStatus(200, "verified");
+
+    repository.setModerator(200, true);
+    const role = repository.createRole("content_editor", "Edit content");
+    const permission = repository.createPermission("content:edit", "Edit published content");
+    const panelPermission = repository
+      .listPermissions()
+      .find((item) => item.name === "verification:read");
+    assert.ok(panelPermission);
+    repository.setRolePermissionById(role.id, permission.id, true);
+    repository.setRolePermissionById(role.id, panelPermission.id, true);
+    repository.setUserRole(200, role.id, true);
+    repository.addRoleAuditEntry(100, 200, "role_grant", role.name);
+    assert.equal(repository.findRoleById(role.id)?.permissions.includes(permission.name), true);
+    assert.deepEqual(repository.listUserRoles(200), [2, role.id]);
+    assert.equal(repository.countRoleAssignments(role.id), 1);
+    assert.doesNotThrow(() => repository.setRolePermissionById(role.id, panelPermission.id, false));
+    repository.setStatus(200, "pending");
+    assert.doesNotThrow(() => repository.setUserRole(200, role.id, false));
+    assert.equal(
+      (
+        database
+          .prepare("SELECT role_name FROM role_audit_logs WHERE target_telegram_id = 200")
+          .get() as { role_name: string }
+      ).role_name,
+      "content_editor",
+    );
+
+    repository.setRolePermissionById(role.id, panelPermission.id, false);
+    repository.setUserRole(200, role.id, false);
+    repository.setModerator(200, false);
+    repository.updateRole(role.id, "editor_team", "Updated role");
+    repository.updatePermission(permission.id, "content:publish", "Publish content");
+    assert.equal(repository.findPermissionById(permission.id)?.name, "content:publish");
+    assert.equal(repository.deletePermission(permission.id), true);
+    assert.equal(repository.deleteRole(role.id), true);
+    assert.equal(repository.findRoleById(role.id), null);
     database.close();
   });
 

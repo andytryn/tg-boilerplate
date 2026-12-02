@@ -1,4 +1,5 @@
 import { InlineKeyboard } from "grammy";
+import { cancelPendingAdminInput } from "./admin-menu.js";
 import type { Context } from "grammy";
 import type { UserService } from "../../application/user-service.js";
 import type { Language } from "../../domain/user.js";
@@ -8,7 +9,7 @@ import { isPrivateChat } from "./shared.js";
 const pendingTimeZoneInputs = new Map<number, { chatId: number; messageId: number }>();
 
 export function cancelPendingInput(telegramId: number): boolean {
-  return pendingTimeZoneInputs.delete(telegramId);
+  return pendingTimeZoneInputs.delete(telegramId) || cancelPendingAdminInput(telegramId);
 }
 
 function timeZoneKeyboard(current: string, language: Language): InlineKeyboard {

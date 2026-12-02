@@ -110,7 +110,7 @@ The bot registers only two commands in Telegram’s command menu:
 - `/start` registers the user or opens the main menu.
 - `/cancel` cancels a pending input operation, if one is active.
 
-Settings, user moderation, role management, and process controls are accessed through inline menus; they do not have slash-command entry points. `/cancel` currently applies to the custom time-zone input flow.
+Settings, user moderation, role and permission management, and process controls are accessed through inline menus; they do not have slash-command entry points. The configured super administrator can create, edit, and delete custom roles and permissions, attach permissions to roles, and grant/revoke roles on verified accounts. Built-in roles and permissions remain protected. `/cancel` cancels a pending time-zone or catalog input flow.
 
 ## Built-in account and admin flow
 
@@ -118,7 +118,7 @@ Settings, user moderation, role management, and process controls are accessed th
 - When a request is approved, the user receives a localized congratulatory message with clear next steps to send `/start` and open the main menu.
 - Only the exact account configured in `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with the `super_admin` role. Other users never receive admin privileges implicitly.
 - The verified user opens **Settings** from the `/start` inline keyboard. Settings include per-user time-zone and language choices; the time zone defaults to `Asia/Jakarta`. The time-zone menu offers common zones and a custom IANA time-zone input.
-- Authorized administrators can open **Admin Panel** from Settings. Account categories are grouped under **Users** with paginated lists and account details. The super administrator also has **Roles** and **Permissions** menus. Role details show permission state; permissions list their assigned roles. Moderation and role changes are audited.
+- Authorized administrators can open **Admin Panel** from Settings. Account categories are grouped under **Users** with paginated lists and account details. The super administrator also has **Roles** and **Permissions** menus. These support CRUD for custom roles and permissions; role details show permission state, and verified-account details let the super administrator grant/revoke roles. Built-in `super_admin`, `moderator`, and permissions used by the application are protected from deletion or key changes. Moderation and role changes are audited, with role names captured for custom-role changes.
 - Restart/shutdown controls are visible only to the configured super administrator and require confirmation. Restart restarts long polling within the current process. Shutdown stops the bot and closes SQLite; it does not restart a parent process manager.
 - Indonesian and English are supported. Users select their display language in Settings. Command descriptions are registered in both languages. Commands and callbacks are accepted in private chats only, and each administrative operation is authorized independently of the menu visibility.
 

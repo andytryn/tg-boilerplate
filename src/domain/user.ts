@@ -32,17 +32,19 @@ export const PERMISSIONS = {
   ROLES_MANAGE: "roles:manage",
 } as const;
 
-export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+export type Permission = string;
 
 export interface PermissionDefinition {
-  name: Permission;
+  id: number;
+  name: string;
   description: string;
 }
 
 export interface RoleDefinition {
+  id: number;
   name: string;
   description: string;
-  permissions: Permission[];
+  permissions: string[];
 }
 
 export type Language = "id" | "en";

@@ -26,6 +26,11 @@ class MemoryUserRepository implements UserRepository {
   ]);
   readonly audit: string[] = [];
   private readonly moderatorIds = new Set<number>();
+  private readonly customRoles: RoleDefinition[] = [];
+  private readonly customPermissions: PermissionDefinition[] = [];
+  private readonly assignedRoles = new Map<number, Set<number>>();
+  private nextRoleId = 3;
+  private nextPermissionId = Object.values(PERMISSIONS).length + 1;
 
   findByTelegramId(telegramId: number): User | null {
     return this.users.get(telegramId) ?? null;
@@ -49,22 +54,127 @@ class MemoryUserRepository implements UserRepository {
 
   listRoles(): RoleDefinition[] {
     return [
-      { name: "super_admin", description: "Full access", permissions: Object.values(PERMISSIONS) },
-      { name: "moderator", description: "Review users", permissions: [...this.rolePermissions] },
+      {
+        id: 1,
+        name: "super_admin",
+        description: "Full access",
+        permissions: Object.values(PERMISSIONS),
+      },
+      {
+        id: 2,
+        name: "moderator",
+        description: "Review users",
+        permissions: [...this.rolePermissions],
+      },
+      ...this.customRoles,
     ];
+  }
+
+  findRoleById(roleId: number): RoleDefinition | null {
+    return this.listRoles().find((role) => role.id === roleId) ?? null;
+  }
+
+  createRole(name: string, description: string): RoleDefinition {
+    const role = { id: this.nextRoleId++, name, description, permissions: [] };
+    this.customRoles.push(role);
+    return role;
+  }
+
+  updateRole(roleId: number, name: string, description: string): RoleDefinition {
+    const role = this.customRoles.find((item) => item.id === roleId);
+    if (!role) throw new Error("Role not found");
+    role.name = name;
+    role.description = description;
+    return role;
+  }
+
+  deleteRole(roleId: number): boolean {
+    const index = this.customRoles.findIndex((item) => item.id === roleId);
+    if (index < 0) return false;
+    this.customRoles.splice(index, 1);
+    return true;
   }
 
   countRoleMembers(_roleName: string): number {
     return this.moderatorIds.size;
   }
 
-  listPermissions(): PermissionDefinition[] {
-    return Object.values(PERMISSIONS).map((name) => ({ name, description: name }));
+  countRoleAssignments(roleId: number): number {
+    return [...this.assignedRoles.values()].filter((roles) => roles.has(roleId)).length;
   }
 
-  setRolePermission(_roleName: string, permission: Permission, enabled: boolean): void {
-    if (enabled) this.rolePermissions.add(permission);
-    else this.rolePermissions.delete(permission);
+  listPermissions(): PermissionDefinition[] {
+    return [
+      ...Object.values(PERMISSIONS).map((name, index) => ({
+        id: index + 1,
+        name,
+        description: name,
+      })),
+      ...this.customPermissions,
+    ];
+  }
+
+  findPermissionById(permissionId: number): PermissionDefinition | null {
+    return this.listPermissions().find((permission) => permission.id === permissionId) ?? null;
+  }
+
+  createPermission(name: string, description: string): PermissionDefinition {
+    const permission = { id: this.nextPermissionId++, name, description };
+    this.customPermissions.push(permission);
+    return permission;
+  }
+
+  updatePermission(permissionId: number, name: string, description: string): PermissionDefinition {
+    const permission = this.customPermissions.find((item) => item.id === permissionId);
+    if (!permission) throw new Error("Permission not found");
+    permission.name = name;
+    permission.description = description;
+    return permission;
+  }
+
+  deletePermission(permissionId: number): boolean {
+    const index = this.customPermissions.findIndex((item) => item.id === permissionId);
+    if (index < 0) return false;
+    this.customPermissions.splice(index, 1);
+    return true;
+  }
+
+  setRolePermission(roleName: string, permission: Permission, enabled: boolean): void {
+    if (roleName === "moderator") {
+      if (enabled) this.rolePermissions.add(permission);
+      else this.rolePermissions.delete(permission);
+      return;
+    }
+    const role = this.customRoles.find((item) => item.name === roleName);
+    if (!role) throw new Error("Role not found");
+    role.permissions = enabled
+      ? [...new Set([...role.permissions, permission])]
+      : role.permissions.filter((item) => item !== permission);
+  }
+
+  setRolePermissionById(roleId: number, permissionId: number, enabled: boolean): void {
+    const role = this.findRoleById(roleId);
+    const permission = this.findPermissionById(permissionId);
+    if (!role || !permission) throw new Error("Role or permission not found");
+    if (role.name === "moderator") {
+      this.setRolePermission(role.name, permission.name, enabled);
+      return;
+    }
+    role.permissions = enabled
+      ? [...new Set([...role.permissions, permission.name])]
+      : role.permissions.filter((item) => item !== permission.name);
+  }
+
+  listUserRoles(telegramId: number): number[] {
+    return [...(this.assignedRoles.get(telegramId) ?? [])];
+  }
+
+  setUserRole(telegramId: number, roleId: number, enabled: boolean): void {
+    const roles = this.assignedRoles.get(telegramId) ?? new Set<number>();
+    if (enabled) roles.add(roleId);
+    else roles.delete(roleId);
+    this.assignedRoles.set(telegramId, roles);
+    if (roleId === 2) this.setModerator(telegramId, enabled);
   }
 
   getLanguage(telegramId: number): Language {
@@ -83,6 +193,10 @@ class MemoryUserRepository implements UserRepository {
       this.moderatorIds.delete(telegramId);
       this.permissions.delete(telegramId);
     }
+    const roles = this.assignedRoles.get(telegramId) ?? new Set<number>();
+    if (enabled) roles.add(2);
+    else roles.delete(2);
+    this.assignedRoles.set(telegramId, roles);
   }
 
   register(input: {
@@ -171,6 +285,15 @@ class MemoryUserRepository implements UserRepository {
 
   setTimeZone(telegramId: number, timeZone: string): void {
     this.timeZones.set(telegramId, timeZone);
+  }
+
+  addRoleAuditEntry(
+    actorTelegramId: number,
+    targetTelegramId: number,
+    action: "role_grant" | "role_revoke",
+    roleName: string,
+  ): void {
+    this.audit.push(`${action}:${targetTelegramId}:${roleName}:${actorTelegramId}`);
   }
 
   addAuditEntry(
@@ -347,6 +470,74 @@ describe("UserService", () => {
         service.setRolePermission(member.telegramId, "moderator", PERMISSIONS.USERS_BLOCK, true),
       /permission/i,
     );
+  });
+
+  it("supports dynamic role and permission CRUD with protected built-ins and authorization", () => {
+    const repository = new MemoryUserRepository();
+    const service = new UserService(repository, 100);
+    register(service, 100, "Administrator");
+    const member = register(service, 200, "Member");
+    service.moderate(100, member.telegramId, "verify");
+    service.assignRole(100, member.telegramId, 2);
+
+    const role = service.createRole(100, "content_editor", "Manage editorial content");
+    const permission = service.createPermission(100, "content:edit", "Edit content");
+    assert.equal(role.name, "content_editor");
+    assert.equal(permission.name, "content:edit");
+    service.setRolePermissionById(100, role.id, permission.id, true);
+    assert.equal(service.findRole(100, role.id)?.permissions.includes(permission.name), true);
+    service.assignRole(100, member.telegramId, role.id);
+    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [2, role.id]);
+    assert.throws(() => service.deleteRole(100, role.id), /remove this role/i);
+    assert.throws(
+      () => service.updateRole(100, role.id, "renamed_role", "Description"),
+      /assigned roles/i,
+    );
+
+    service.setRolePermissionById(100, role.id, permission.id, false);
+    service.assignRole(100, member.telegramId, role.id);
+    service.deleteRole(100, role.id);
+    service.updatePermission(100, permission.id, "content:publish", "Publish content");
+    assert.equal(service.findPermission(100, permission.id)?.name, "content:publish");
+    service.deletePermission(100, permission.id);
+    assert.equal(service.findPermission(100, permission.id), null);
+
+    assert.throws(() => service.deleteRole(100, 1), /built-in/i);
+    assert.throws(() => service.updateRole(100, 2, "custom_role", "Description"), /built-in/i);
+    assert.throws(() => service.deletePermission(100, 1), /built-in/i);
+    assert.throws(() => service.createRole(200, "unauthorized", "Role"), /permission/i);
+    assert.throws(() => service.createRole(100, "Invalid Role", "Role"), /invalid role name/i);
+    assert.throws(() => service.createPermission(100, "bad", " "), /description/i);
+  });
+
+  it("revokes assigned custom roles when a user loses verified status", () => {
+    const repository = new MemoryUserRepository();
+    const service = new UserService(repository, 100);
+    register(service, 100, "Administrator");
+    const member = register(service, 200, "Member");
+    service.moderate(100, member.telegramId, "verify");
+    const role = service.createRole(100, "support_agent", "Support account");
+    service.setRolePermissionById(
+      100,
+      role.id,
+      repository.listPermissions().find((item) => item.name === PERMISSIONS.VERIFICATION_READ)
+        ?.id ?? 1,
+      true,
+    );
+    service.assignRole(100, member.telegramId, role.id);
+    service.moderate(100, member.telegramId, "unverify");
+    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), []);
+    assert.ok(repository.audit.some((entry) => entry.includes("role_revoke:200:support_agent")));
+  });
+
+  it("only grants custom roles to verified users and prevents privilege escalation", () => {
+    const repository = new MemoryUserRepository();
+    const service = new UserService(repository, 100);
+    register(service, 100, "Administrator");
+    register(service, 200, "Pending");
+    assert.throws(() => service.assignRole(100, 200, 2), /verified/i);
+    assert.throws(() => service.assignRole(100, 100, 2), /cannot change/i);
+    assert.throws(() => service.assignRole(100, 200, 1), /super_admin/i);
   });
 
   it("stores language per verified account", () => {

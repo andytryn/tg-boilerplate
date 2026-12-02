@@ -64,7 +64,7 @@ Moderation and role management are performed through the authorized Admin Panel.
 
 When an account is approved, send the user a localized, friendly confirmation with a clear next step to send `/start` and open the main menu.
 
-The private-chat-only Admin Panel groups paginated account lists under **Users** (active, pending, rejected, blocked). The super administrator can inspect roles and permissions and change moderator permissions, subject to safeguards in the application layer. Only the super administrator gets process controls. Restart restarts grammY long polling in the current process. Shutdown stops polling and closes SQLite; a process supervisor, if present, is responsible for restarting the process.
+The private-chat-only Admin Panel groups paginated account lists under **Users** (active, pending, rejected, blocked). The configured super administrator can create, edit, and delete custom roles and permissions, attach permissions to roles, and grant/revoke roles on verified accounts. Built-in roles and application permissions are protected, `super_admin` cannot be assigned manually, and role-management permission cannot be granted to moderator. Catalog names are validated in the application service. Only the super administrator gets process controls. Restart restarts grammY long polling in the current process. Shutdown stops polling and closes SQLite; a process supervisor, if present, is responsible for restarting the process.
 
 ## Settings
 

@@ -5,7 +5,24 @@ import {
   formatAccountDetailText,
   formatAlignedAccountRows,
   formatPermissionEntries,
+  parseCatalogInput,
+  permissionTranslationKey,
 } from "./admin-menu.js";
+
+test("maps built-in permission labels and falls back for dynamic permissions", () => {
+  assert.equal(permissionTranslationKey("verification:read"), "permissionRead");
+  assert.equal(permissionTranslationKey("users:block"), "permissionBlock");
+  assert.equal(permissionTranslationKey("content:publish"), "permissionRoles");
+});
+
+test("parses catalog input with a trimmed name and multiline description", () => {
+  assert.deepEqual(parseCatalogInput("  content:edit  \n Edit articles \nand drafts "), {
+    name: "content:edit",
+    description: "Edit articles\nand drafts",
+  });
+  assert.equal(parseCatalogInput("missing-description"), null);
+  assert.equal(parseCatalogInput("\n  \n"), null);
+});
 
 test("formats account detail rows with aligned labels and spacing only", () => {
   assert.equal(

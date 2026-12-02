@@ -1,6 +1,6 @@
 import {
-  PERMISSIONS,
   type Language,
+  PERMISSIONS,
   type Permission,
   type PermissionDefinition,
   type RoleDefinition,
@@ -86,19 +86,203 @@ export class UserService {
     return this.repository.getTimeZone(telegramId);
   }
 
-  listRoles(actorTelegramId: number): RoleDefinition[] {
+  private requireRoleManager(actorTelegramId: number): void {
     this.requirePermission(actorTelegramId, PERMISSIONS.ROLES_MANAGE);
+    if (!this.isSuperAdmin(actorTelegramId)) {
+      throw new Error("Only the configured super administrator can manage roles and permissions.");
+    }
+  }
+
+  listRoles(actorTelegramId: number): RoleDefinition[] {
+    this.requireRoleManager(actorTelegramId);
     return this.repository.listRoles();
   }
 
-  listPermissions(actorTelegramId: number): PermissionDefinition[] {
-    this.requirePermission(actorTelegramId, PERMISSIONS.ROLES_MANAGE);
-    return this.repository.listPermissions();
+  findRole(actorTelegramId: number, roleId: number): RoleDefinition | null {
+    this.requireRoleManager(actorTelegramId);
+    return this.repository.findRoleById(roleId);
+  }
+
+  createRole(actorTelegramId: number, name: string, description: string): RoleDefinition {
+    this.requireRoleManager(actorTelegramId);
+    const normalizedName = this.validateCatalogName(name, "role");
+    const normalizedDescription = this.validateDescription(description);
+    return this.repository.createRole(normalizedName, normalizedDescription);
+  }
+
+  updateRole(
+    actorTelegramId: number,
+    roleId: number,
+    name: string,
+    description: string,
+  ): RoleDefinition {
+    this.requireRoleManager(actorTelegramId);
+    const current = this.repository.findRoleById(roleId);
+    if (!current) throw new Error("Role not found.");
+    if (current.name === "super_admin" || current.name === "moderator") {
+      throw new Error("Built-in roles cannot be renamed or edited.");
+    }
+    if (this.repository.countRoleAssignments(roleId) > 0 && current.name !== name.trim()) {
+      throw new Error("Assigned roles cannot be renamed while users have them.");
+    }
+    const normalizedName = this.validateCatalogName(name, "role");
+    const normalizedDescription = this.validateDescription(description);
+    return this.repository.updateRole(roleId, normalizedName, normalizedDescription);
+  }
+
+  deleteRole(actorTelegramId: number, roleId: number): void {
+    this.requireRoleManager(actorTelegramId);
+    const role = this.repository.findRoleById(roleId);
+    if (!role) throw new Error("Role not found.");
+    if (role.name === "super_admin" || role.name === "moderator") {
+      throw new Error("Built-in roles cannot be deleted.");
+    }
+    if (this.repository.countRoleAssignments(roleId) > 0) {
+      throw new Error("Remove this role from all users before deleting it.");
+    }
+    if (!this.repository.deleteRole(roleId)) throw new Error("Role could not be deleted.");
   }
 
   countRoleMembers(actorTelegramId: number, roleName: string): number {
-    this.requirePermission(actorTelegramId, PERMISSIONS.ROLES_MANAGE);
+    this.requireRoleManager(actorTelegramId);
     return this.repository.countRoleMembers(roleName);
+  }
+
+  listPermissions(actorTelegramId: number): PermissionDefinition[] {
+    this.requireRoleManager(actorTelegramId);
+    return this.repository.listPermissions();
+  }
+
+  findPermission(actorTelegramId: number, permissionId: number): PermissionDefinition | null {
+    this.requireRoleManager(actorTelegramId);
+    return this.repository.findPermissionById(permissionId);
+  }
+
+  createPermission(
+    actorTelegramId: number,
+    name: string,
+    description: string,
+  ): PermissionDefinition {
+    this.requireRoleManager(actorTelegramId);
+    const normalizedName = this.validateCatalogName(name, "permission");
+    const normalizedDescription = this.validateDescription(description);
+    return this.repository.createPermission(normalizedName, normalizedDescription);
+  }
+
+  updatePermission(
+    actorTelegramId: number,
+    permissionId: number,
+    name: string,
+    description: string,
+  ): PermissionDefinition {
+    this.requireRoleManager(actorTelegramId);
+    const current = this.repository.findPermissionById(permissionId);
+    if (!current) throw new Error("Permission not found.");
+    if ((Object.values(PERMISSIONS) as string[]).includes(current.name)) {
+      throw new Error("Built-in permissions cannot be renamed or edited.");
+    }
+    const normalizedName = this.validateCatalogName(name, "permission");
+    const normalizedDescription = this.validateDescription(description);
+    return this.repository.updatePermission(permissionId, normalizedName, normalizedDescription);
+  }
+
+  deletePermission(actorTelegramId: number, permissionId: number): void {
+    this.requireRoleManager(actorTelegramId);
+    const permission = this.repository.findPermissionById(permissionId);
+    if (!permission) throw new Error("Permission not found.");
+    if ((Object.values(PERMISSIONS) as string[]).includes(permission.name)) {
+      throw new Error("Built-in permissions cannot be deleted.");
+    }
+    if (!this.repository.deletePermission(permissionId)) {
+      throw new Error("Permission could not be deleted.");
+    }
+  }
+
+  setRolePermissionById(
+    actorTelegramId: number,
+    roleId: number,
+    permissionId: number,
+    enabled: boolean,
+  ): void {
+    this.requireRoleManager(actorTelegramId);
+    const role = this.repository.findRoleById(roleId);
+    if (!role) throw new Error("Role not found.");
+    if (role.name === "super_admin") throw new Error("Super-admin permissions cannot be changed.");
+    const permission = this.repository.findPermissionById(permissionId);
+    if (!permission) throw new Error("Permission not found.");
+    if (role.name === "moderator" && permission.name === PERMISSIONS.ROLES_MANAGE && enabled) {
+      throw new Error("Moderator roles cannot receive role-management permission.");
+    }
+    this.repository.setRolePermissionById(roleId, permissionId, enabled);
+  }
+
+  assignRole(actorTelegramId: number, targetTelegramId: number, roleId: number): void {
+    this.requireRoleManager(actorTelegramId);
+    const role = this.repository.findRoleById(roleId);
+    if (!role) throw new Error("Role not found.");
+    if (role.name === "super_admin") {
+      throw new Error("The super_admin role is assigned only through configured bootstrap.");
+    }
+    if (targetTelegramId === this.superAdminTelegramId || actorTelegramId === targetTelegramId) {
+      throw new Error("The configured super administrator cannot change this role assignment.");
+    }
+    const target = this.repository.findByTelegramId(targetTelegramId);
+    if (target?.status !== "verified") {
+      throw new Error("Only verified accounts can receive a role.");
+    }
+    const currentRoles = this.repository.listUserRoles(targetTelegramId);
+    const enabled = !currentRoles.includes(roleId);
+    if (enabled) {
+      const assignedRoleIds = this.repository.listUserRoles(targetTelegramId);
+      const hasPanelAccess = this.repository
+        .listRoles()
+        .some(
+          (assignedRole) =>
+            assignedRoleIds.includes(assignedRole.id) &&
+            assignedRole.permissions.includes(PERMISSIONS.VERIFICATION_READ),
+        );
+      if (!hasPanelAccess && !role.permissions.includes(PERMISSIONS.VERIFICATION_READ)) {
+        throw new Error("Assign a role with Admin Panel access before assigning this role.");
+      }
+    }
+    if (role.name === "moderator") {
+      if (this.repository.isModerator(targetTelegramId) === enabled) {
+        throw new Error(enabled ? "User is already a moderator." : "User is not a moderator.");
+      }
+      this.repository.setModerator(targetTelegramId, enabled);
+    } else {
+      this.repository.setUserRole(targetTelegramId, roleId, enabled);
+    }
+    if (role.name === "moderator") {
+      this.repository.addAuditEntry(
+        actorTelegramId,
+        targetTelegramId,
+        enabled ? "role_grant" : "role_revoke",
+      );
+    } else {
+      this.repository.addRoleAuditEntry(
+        actorTelegramId,
+        targetTelegramId,
+        enabled ? "role_grant" : "role_revoke",
+        role.name,
+      );
+    }
+  }
+
+  private validateCatalogName(value: string, label: string): string {
+    const normalized = value.trim();
+    if (!/^[a-z][a-z0-9:_-]{1,63}$/.test(normalized)) {
+      throw new Error(`Invalid ${label} name. Use 2-64 lowercase letters, digits, :, _ or -.`);
+    }
+    return normalized;
+  }
+
+  private validateDescription(value: string): string {
+    const normalized = value.trim();
+    if (!normalized || normalized.length > 200) {
+      throw new Error("Description must contain between 1 and 200 characters.");
+    }
+    return normalized;
   }
 
   setRolePermission(
@@ -107,15 +291,13 @@ export class UserService {
     permission: Permission,
     enabled: boolean,
   ): void {
-    this.requirePermission(actorTelegramId, PERMISSIONS.ROLES_MANAGE);
-    if (!this.isSuperAdmin(actorTelegramId)) {
-      throw new Error("Only the configured super administrator can modify role permissions.");
-    }
-    if (roleName === "super_admin") {
+    this.requireRoleManager(actorTelegramId);
+    const role = this.repository.listRoles().find((item) => item.name === roleName);
+    if (!role) throw new Error("Role not found.");
+    if (role.name === "super_admin") {
       throw new Error("The super_admin role permissions cannot be changed.");
     }
-    if (roleName !== "moderator") throw new Error("Unknown role.");
-    if (permission === PERMISSIONS.ROLES_MANAGE) {
+    if (role.name === "moderator" && permission === PERMISSIONS.ROLES_MANAGE && enabled) {
       throw new Error("The moderator role cannot be granted role-management permission.");
     }
     this.repository.setRolePermission(roleName, permission, enabled);
@@ -154,8 +336,13 @@ export class UserService {
     return this.repository.isModerator(telegramId);
   }
 
+  listAssignedRoles(actorTelegramId: number, targetTelegramId: number): number[] {
+    this.requireRoleManager(actorTelegramId);
+    return this.repository.listUserRoles(targetTelegramId);
+  }
+
   setModerator(actorTelegramId: number, targetTelegramId: number, enabled: boolean): void {
-    this.requirePermission(actorTelegramId, PERMISSIONS.ROLES_MANAGE);
+    this.requireRoleManager(actorTelegramId);
     if (targetTelegramId === this.superAdminTelegramId || actorTelegramId === targetTelegramId) {
       throw new Error(
         "The configured super administrator and your own role cannot be changed here.",
@@ -230,7 +417,23 @@ export class UserService {
     const result = this.repository.setStatus(targetTelegramId, nextStatus[action]);
     if (result) {
       this.repository.addAuditEntry(actorTelegramId, targetTelegramId, action);
-      if (result.status !== "verified") this.repository.setModerator(targetTelegramId, false);
+      if (result.status !== "verified") {
+        for (const roleId of this.repository.listUserRoles(targetTelegramId)) {
+          const role = this.repository.findRoleById(roleId);
+          if (!role) continue;
+          if (role.name === "moderator") {
+            this.repository.setModerator(targetTelegramId, false);
+          } else {
+            this.repository.setUserRole(targetTelegramId, roleId, false);
+            this.repository.addRoleAuditEntry(
+              actorTelegramId,
+              targetTelegramId,
+              "role_revoke",
+              role.name,
+            );
+          }
+        }
+      }
     }
     return result;
   }

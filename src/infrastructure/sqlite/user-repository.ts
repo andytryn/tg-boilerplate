@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import type { UserRepository } from "../../application/ports/user-repository.js";
 import type {
   AuditAction,
   Language,
@@ -9,7 +10,6 @@ import type {
   User,
   UserStatus,
 } from "../../domain/user.js";
-import type { UserRepository } from "../../application/ports/user-repository.js";
 
 interface UserRow {
   telegram_id: number;
@@ -106,23 +106,50 @@ export class SqliteUserRepository implements UserRepository {
   listRoles(): RoleDefinition[] {
     const rows = this.database
       .prepare(
-        `SELECT roles.name, roles.description, permissions.name AS permission
+        `SELECT roles.id, roles.name, roles.description, permissions.name AS permission
          FROM roles LEFT JOIN role_permissions ON role_permissions.role_id = roles.id
          LEFT JOIN permissions ON permissions.id = role_permissions.permission_id
          ORDER BY roles.name, permissions.name`,
       )
-      .all() as { name: string; description: string; permission: Permission | null }[];
-    const roles = new Map<string, RoleDefinition>();
+      .all() as { id: number; name: string; description: string; permission: string | null }[];
+    const roles = new Map<number, RoleDefinition>();
     for (const row of rows) {
-      const role = roles.get(row.name) ?? {
+      const role = roles.get(row.id) ?? {
+        id: row.id,
         name: row.name,
         description: row.description,
         permissions: [],
       };
       if (row.permission) role.permissions.push(row.permission);
-      roles.set(row.name, role);
+      roles.set(row.id, role);
     }
     return [...roles.values()];
+  }
+
+  findRoleById(roleId: number): RoleDefinition | null {
+    return this.listRoles().find((role) => role.id === roleId) ?? null;
+  }
+
+  createRole(name: string, description: string): RoleDefinition {
+    const result = this.database
+      .prepare("INSERT INTO roles (name, description) VALUES (?, ?)")
+      .run(name, description);
+    const role = this.findRoleById(Number(result.lastInsertRowid));
+    if (!role) throw new Error("Failed to load created role.");
+    return role;
+  }
+
+  updateRole(roleId: number, name: string, description: string): RoleDefinition {
+    this.database
+      .prepare("UPDATE roles SET name = ?, description = ? WHERE id = ?")
+      .run(name, description, roleId);
+    const role = this.findRoleById(roleId);
+    if (!role) throw new Error("Role not found.");
+    return role;
+  }
+
+  deleteRole(roleId: number): boolean {
+    return this.database.prepare("DELETE FROM roles WHERE id = ?").run(roleId).changes > 0;
   }
 
   countRoleMembers(roleName: string): number {
@@ -134,6 +161,13 @@ export class SqliteUserRepository implements UserRepository {
          WHERE roles.name = ? AND users.status = 'verified'`,
       )
       .get(roleName) as { count: number };
+    return row.count;
+  }
+
+  countRoleAssignments(roleId: number): number {
+    const row = this.database
+      .prepare("SELECT COUNT(*) AS count FROM user_roles WHERE role_id = ?")
+      .get(roleId) as { count: number };
     return row.count;
   }
 
@@ -154,8 +188,40 @@ export class SqliteUserRepository implements UserRepository {
 
   listPermissions(): PermissionDefinition[] {
     return this.database
-      .prepare("SELECT name, description FROM permissions ORDER BY name")
+      .prepare("SELECT id, name, description FROM permissions ORDER BY name")
       .all() as PermissionDefinition[];
+  }
+
+  findPermissionById(permissionId: number): PermissionDefinition | null {
+    return (
+      (this.database
+        .prepare("SELECT id, name, description FROM permissions WHERE id = ?")
+        .get(permissionId) as PermissionDefinition | undefined) ?? null
+    );
+  }
+
+  createPermission(name: string, description: string): PermissionDefinition {
+    const result = this.database
+      .prepare("INSERT INTO permissions (name, description) VALUES (?, ?)")
+      .run(name, description);
+    const permission = this.findPermissionById(Number(result.lastInsertRowid));
+    if (!permission) throw new Error("Failed to load created permission.");
+    return permission;
+  }
+
+  updatePermission(permissionId: number, name: string, description: string): PermissionDefinition {
+    this.database
+      .prepare("UPDATE permissions SET name = ?, description = ? WHERE id = ?")
+      .run(name, description, permissionId);
+    const permission = this.findPermissionById(permissionId);
+    if (!permission) throw new Error("Permission not found.");
+    return permission;
+  }
+
+  deletePermission(permissionId: number): boolean {
+    return (
+      this.database.prepare("DELETE FROM permissions WHERE id = ?").run(permissionId).changes > 0
+    );
   }
 
   setRolePermission(roleName: string, permission: Permission, enabled: boolean): void {
@@ -190,6 +256,101 @@ export class SqliteUserRepository implements UserRepository {
       }
     });
     transaction();
+  }
+
+  setRolePermissionById(roleId: number, permissionId: number, enabled: boolean): void {
+    const transaction = this.database.transaction(() => {
+      const role = this.database.prepare("SELECT name FROM roles WHERE id = ?").get(roleId) as
+        | { name: string }
+        | undefined;
+      const permission = this.database
+        .prepare("SELECT name FROM permissions WHERE id = ?")
+        .get(permissionId) as { name: string } | undefined;
+      if (!role || !permission) throw new Error("Role or permission was not found.");
+      if (!enabled && permission.name === "verification:read") {
+        const assignedUsers = this.database
+          .prepare(
+            `SELECT user_roles.telegram_id FROM user_roles
+             JOIN users USING (telegram_id)
+             WHERE user_roles.role_id = ? AND users.status = 'verified'`,
+          )
+          .all(roleId) as { telegram_id: number }[];
+        const hasAlternativeAccess = this.database.prepare(
+          `SELECT 1 FROM user_roles AS assigned
+           JOIN role_permissions USING (role_id)
+           JOIN permissions ON permissions.id = role_permissions.permission_id
+           WHERE assigned.telegram_id = ? AND permissions.name = 'verification:read'
+             AND assigned.role_id <> ? LIMIT 1`,
+        );
+        if (
+          assignedUsers.some(({ telegram_id }) => !hasAlternativeAccess.get(telegram_id, roleId))
+        ) {
+          throw new Error("Assigned users must retain permission to view Admin Panel.");
+        }
+      }
+      if (enabled) {
+        this.database
+          .prepare("INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)")
+          .run(roleId, permissionId);
+      } else {
+        this.database
+          .prepare("DELETE FROM role_permissions WHERE role_id = ? AND permission_id = ?")
+          .run(roleId, permissionId);
+      }
+    });
+    transaction();
+  }
+
+  setUserRole(telegramId: number, roleId: number, enabled: boolean): void {
+    if (enabled) {
+      this.database
+        .prepare("INSERT OR IGNORE INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
+        .run(telegramId, roleId);
+      return;
+    }
+    const transaction = this.database.transaction(() => {
+      const role = this.database.prepare("SELECT name FROM roles WHERE id = ?").get(roleId) as
+        | { name: string }
+        | undefined;
+      if (!role) throw new Error("Role not found.");
+      if (role.name === "moderator") {
+        throw new Error("Use the moderator state transition to revoke this role.");
+      }
+      const user = this.database
+        .prepare("SELECT status FROM users WHERE telegram_id = ?")
+        .get(telegramId) as { status: UserStatus } | undefined;
+      const hasAlternativeAccess = this.database
+        .prepare(
+          `SELECT 1 FROM user_roles AS assigned
+         JOIN role_permissions USING (role_id)
+         JOIN permissions ON permissions.id = role_permissions.permission_id
+         WHERE assigned.telegram_id = ? AND permissions.name = 'verification:read'
+           AND assigned.role_id <> ? LIMIT 1`,
+        )
+        .get(telegramId, roleId);
+      const hasPanelAccess = this.database
+        .prepare(
+          `SELECT 1 FROM role_permissions
+         JOIN permissions ON permissions.id = role_permissions.permission_id
+         WHERE role_permissions.role_id = ? AND permissions.name = 'verification:read' LIMIT 1`,
+        )
+        .get(roleId);
+      if (user?.status === "verified" && hasPanelAccess && !hasAlternativeAccess) {
+        throw new Error("Assign another role with Admin Panel access before revoking this role.");
+      }
+      this.database
+        .prepare("DELETE FROM user_roles WHERE telegram_id = ? AND role_id = ?")
+        .run(telegramId, roleId);
+    });
+    transaction();
+  }
+
+  listUserRoles(telegramId: number): number[] {
+    return (
+      this.database
+        .prepare("SELECT role_id FROM user_roles WHERE telegram_id = ?")
+        .all(telegramId) as { role_id: number }[]
+    ).map(({ role_id }) => role_id);
   }
 
   getLanguage(telegramId: number): Language {
@@ -391,6 +552,19 @@ export class SqliteUserRepository implements UserRepository {
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
       )
       .run(telegramId, timeZone);
+  }
+
+  addRoleAuditEntry(
+    actorTelegramId: number,
+    targetTelegramId: number,
+    action: "role_grant" | "role_revoke",
+    roleName: string,
+  ): void {
+    this.database
+      .prepare(
+        "INSERT INTO role_audit_logs (actor_telegram_id, target_telegram_id, action, role_name) VALUES (?, ?, ?, ?)",
+      )
+      .run(actorTelegramId, targetTelegramId, action, roleName);
   }
 
   addAuditEntry(actorTelegramId: number, targetTelegramId: number, action: AuditAction): void {
