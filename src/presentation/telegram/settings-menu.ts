@@ -53,7 +53,6 @@ export async function showSettingsMenu(
   const language = users.getLanguage(context.from.id);
   const keyboard = new InlineKeyboard()
     .text(t(language, "timezone"), "settings:timezone")
-    .row()
     .text(t(language, "language"), "settings:language");
   if (users.isTrustedAdmin(context.from.id)) {
     keyboard.row().text(t(language, "admin"), "admin:home");
@@ -116,7 +115,9 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       messageId: message.message_id,
     });
     const language = users.getLanguage(context.from.id);
-    await context.reply(t(language, "timeZoneInputPrompt"));
+    await context.reply(t(language, "timeZoneInputPrompt"), {
+      reply_markup: { force_reply: true, selective: true },
+    });
     await context.answerCallbackQuery();
   });
   bot.on("message:text", async (context, next) => {
