@@ -3,21 +3,53 @@ import { readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { describe, it } from "node:test";
 import { resolve } from "node:path";
+import { ensureDeleteRequestAuditAction } from "./schema-compatibility.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 describe("SqliteUserRepository", () => {
+  it("upgrades an existing audit schema while preserving its entries", () => {
+    const database = new Database(":memory:");
+    database.pragma("foreign_keys = ON");
+    database.exec(`
+      CREATE TABLE users (
+        telegram_id INTEGER PRIMARY KEY
+      );
+      CREATE TABLE audit_logs (
+        id INTEGER PRIMARY KEY,
+        actor_telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
+        target_telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
+        action TEXT NOT NULL CHECK (
+          action IN ('verify', 'reject', 'unverify', 'block', 'unblock', 'role_grant', 'role_revoke')
+        ),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+      CREATE INDEX audit_logs_target_created_at_idx ON audit_logs (target_telegram_id, created_at);
+      INSERT INTO users (telegram_id) VALUES (100), (200);
+      INSERT INTO audit_logs (actor_telegram_id, target_telegram_id, action)
+      VALUES (100, 200, 'verify');
+    `);
+
+    ensureDeleteRequestAuditAction(database);
+    database
+      .prepare(
+        "INSERT INTO audit_logs (actor_telegram_id, target_telegram_id, action) VALUES (?, ?, ?)",
+      )
+      .run(100, 200, "delete_request");
+
+    assert.deepEqual(database.prepare("SELECT action FROM audit_logs ORDER BY id").all(), [
+      { action: "verify" },
+      { action: "delete_request" },
+    ]);
+    database.close();
+  });
+
   it("applies the initial schema and persists registration, permissions, settings, and audit", () => {
     const database = new Database(":memory:");
     database.pragma("foreign_keys = ON");
     const schema = readFileSync(resolve("db/migrations/20261202000000_initial_schema.sql"), "utf8")
       .split("-- migrate:down")[0]
       .replace(/^-- migrate:up\\s*/, "");
-    const legacySchema = schema.replace(
-      "'unblock', 'role_grant', 'role_revoke'",
-      "'unblock', 'delete_request', 'role_grant', 'role_revoke'",
-    );
-    assert.notEqual(legacySchema, schema);
-    database.exec(legacySchema);
+    database.exec(schema);
     database
       .prepare("INSERT INTO schema_migrations (version) VALUES (?)")
       .run("test-initial-schema");
@@ -87,14 +119,6 @@ describe("SqliteUserRepository", () => {
     assert.equal(repository.hasPermission(200, "verification:verify"), true);
     repository.addAuditEntry(100, 200, "role_grant");
     repository.addAuditEntry(100, 200, "verify");
-    const auditMigration = readFileSync(
-      resolve("db/migrations/20261203000000_allow_delete_request_audit.sql"),
-      "utf8",
-    )
-      .split("-- migrate:down")[0]
-      ?.replace(/^-- migrate:up\\s*/, "");
-    if (!auditMigration) throw new Error("Audit migration is missing.");
-    database.exec(auditMigration);
     repository.addAuditEntry(100, 200, "delete_request");
     assert.equal(
       (

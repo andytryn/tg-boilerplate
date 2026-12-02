@@ -37,6 +37,10 @@ export function formatAlignedAccountRows(rows: [string, string][]): string {
     .join("\n");
 }
 
+export function formatAccountDetailText(title: string, details: string): string {
+  return `${title}\n\n<pre>${escapeHtml(details)}</pre>`;
+}
+
 export function formatPermissionEntries(
   entries: { permission: string; description: string; roles: string }[],
 ): string[] {
@@ -385,24 +389,29 @@ async function showUserDetail(
   }
   const keyboard = new InlineKeyboard();
   if (status === "pending") {
-    const row = keyboard;
-    if (users.hasPermission(context.from.id, "verification:verify")) {
-      row.text(t(language, "verify"), `admin:action:verify:${telegramId}:${status}:${page}`);
+    const canVerify = users.hasPermission(context.from.id, "verification:verify");
+    const canReject = users.hasPermission(context.from.id, "verification:reject");
+    const canBlock = users.hasPermission(context.from.id, "users:block");
+    if (canVerify) {
+      keyboard.text(t(language, "verify"), `admin:action:verify:${telegramId}:${status}:${page}`);
     }
-    if (users.hasPermission(context.from.id, "verification:reject")) {
-      row.text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`);
+    if (canReject) {
+      keyboard.text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`);
     }
-    row.row();
-    if (users.hasPermission(context.from.id, "users:block")) {
-      row.text(t(language, "blockPending"), `admin:action:block:${telegramId}:${status}:${page}`);
+    if (canVerify || canReject) keyboard.row();
+    if (canBlock) {
+      keyboard.text(
+        t(language, "blockAccount"),
+        `admin:action:block:${telegramId}:${status}:${page}`,
+      );
     }
-    if (users.hasPermission(context.from.id, "verification:reject")) {
-      row.text(
+    if (canReject) {
+      keyboard.text(
         t(language, "deleteRequest"),
         `admin:action:delete_request:${telegramId}:${status}:${page}`,
       );
     }
-    row.row();
+    if (canBlock || canReject) keyboard.row();
   }
   if (status === "verified") {
     keyboard
@@ -449,7 +458,7 @@ async function showUserDetail(
     [`🗓️ ${t(language, "created")}`, createdAt],
   ];
   const details = formatAlignedAccountRows(rows);
-  const text = `${t(language, "accountDetail")}\n<pre>${escapeHtml(details)}</pre>`;
+  const text = formatAccountDetailText(t(language, "accountDetail"), details);
   await context.editMessageText(text, { parse_mode: "HTML", reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();
 }

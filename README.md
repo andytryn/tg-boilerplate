@@ -1,6 +1,6 @@
 # Telegram Bot Boilerplate
 
-A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and versioned SQL migrations. No product-specific integrations are included.
+A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and a single initial SQL schema. No product-specific integrations are included.
 
 ## Requirements and setup
 
@@ -22,7 +22,7 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
-The initial schema and any numbered SQL upgrade migrations in `db/migrations` are applied at startup. Runtime database files are local and ignored by Git.
+The initial schema is defined in the single SQL file at `db/migrations/20261202000000_initial_schema.sql`. Runtime database files are local and ignored by Git. Existing databases are upgraded automatically at startup to support delete-request audit entries.
 
 ## Background jobs (scheduler / watcher)
 
@@ -139,7 +139,8 @@ tg-boilerplate/
 │   │   │   ├── scheduler.ts                    # Process-local recurring job runner
 │   │   │   └── scheduler.spec.ts
 │   │   └── sqlite/
-│   │       ├── database.ts                     # SQLite connection and migration setup
+│   │       ├── database.ts                     # SQLite connection and initial schema setup
+│   │       ├── schema-compatibility.ts          # Safe audit schema upgrade for existing databases
 │   │       ├── user-repository.ts               # SQLite persistence adapter
 │   │       └── user-repository.spec.ts
 │   ├── presentation/

@@ -88,7 +88,7 @@
   "actionBlockDone": "Account {id} was blocked.",
   "actionUnblockDone": "Account {id} was unblocked and returned to pending.",
   "actionDeleteRequestDone": "The verification request for account {id} was deleted. The account remains pending and can apply again with /start.",
-  "deleteRequest": "🗑️ Delete request",
+  "deleteRequest": "🗑️ Delete",
   "userMissing": "User not found.",
   "moderatorGranted": "Moderator role granted to account {id}.",
   "moderatorRevoked": "Moderator role revoked from account {id}.",
@@ -123,5 +123,6 @@
   "statusVerifiedMessage": "✅ Your account is active.",
   "roleApprovalLabel": "➕ Make moderator",
   "blockPending": "🚫 Block",
+  "blockAccount": "🚫 Block account",
   "revokeModeratorLabel": "➖ Revoke moderator role"
 }

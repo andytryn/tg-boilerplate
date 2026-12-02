@@ -65,7 +65,7 @@ export async function notifyVerificationReviewers(
       if (canVerify || canReject) keyboard.row();
       if (users.hasPermission(reviewerId, PERMISSIONS.USERS_BLOCK)) {
         keyboard.text(
-          t(language, "blockPending"),
+          t(language, "blockAccount"),
           `admin:action:block:${user.telegramId}:pending:0`,
         );
       }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   formatAccountDate,
+  formatAccountDetailText,
   formatAlignedAccountRows,
   formatPermissionEntries,
 } from "./admin-menu.js";
@@ -22,6 +23,13 @@ test("formats account detail rows with aligned labels and spacing only", () => {
       "📌 Status       ✅ Aktif",
       "🗓️ Terdaftar    2 Desember 2026 - 09:54:55 WIB",
     ].join("\n"),
+  );
+});
+
+test("formats account detail heading with a blank line before the preformatted block", () => {
+  assert.equal(
+    formatAccountDetailText("👤 DETAIL AKUN", "details"),
+    "👤 DETAIL AKUN\n\n<pre>details</pre>",
   );
 });
 

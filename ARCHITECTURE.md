@@ -57,7 +57,7 @@ Scheduler instances are process-local and in-memory. Multiple bot replicas each 
 
 ## Initial database
 
-`db/migrations/20261202000000_initial_schema.sql` defines the initial schema: accounts and verification requests, roles/permissions, per-user settings, and moderation/role audit tables. Numbered SQL upgrade migrations are applied in order at startup, and applied versions are recorded in `schema_migrations`.
+`db/migrations/20261202000000_initial_schema.sql` is the single SQL schema for accounts and verification requests, roles/permissions, per-user settings, and moderation/role audit tables. Existing databases receive the compatible `delete_request` audit action during startup without an additional SQL migration file; the original audit entries are preserved.
 
 ## Running and checks
 

@@ -88,7 +88,7 @@
   "actionBlockDone": "Akun {id} diblokir.",
   "actionUnblockDone": "Blokir akun {id} dicabut; status kembali menunggu.",
   "actionDeleteRequestDone": "Permintaan verifikasi akun {id} dihapus. Akunnya tetap menunggu dan dapat mengajukan ulang dengan /start.",
-  "deleteRequest": "🗑️ Hapus permintaan",
+  "deleteRequest": "🗑️ Hapus",
   "userMissing": "Pengguna tidak ditemukan.",
   "moderatorGranted": "Peran moderator diberikan kepada akun {id}.",
   "moderatorRevoked": "Peran moderator akun {id} dicabut.",
@@ -123,5 +123,6 @@
   "statusVerifiedMessage": "✅ Akun Anda aktif.",
   "roleApprovalLabel": "➕ Jadikan moderator",
   "blockPending": "🚫 Blokir",
+  "blockAccount": "🚫 Blokir Akun",
   "revokeModeratorLabel": "➖ Cabut peran moderator"
 }

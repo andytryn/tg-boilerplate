@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { env } from "../../config/env.js";
+import { ensureDeleteRequestAuditAction } from "./schema-compatibility.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 const databasePath = resolve(env.databasePath);
@@ -32,7 +33,10 @@ for (const fileName of migrations) {
   const alreadyApplied = hasMigrationTable
     ? database.prepare("SELECT 1 FROM schema_migrations WHERE version = ?").get(version)
     : false;
-  if (alreadyApplied) continue;
+  if (alreadyApplied) {
+    if (version === initialMigrationVersion) ensureDeleteRequestAuditAction(database);
+    continue;
+  }
 
   const migrationFile = readFileSync(resolve(migrationsPath, fileName), "utf8");
   const migration = migrationFile
