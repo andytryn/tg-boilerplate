@@ -62,22 +62,71 @@ export class UserService {
     }
   }
 
+  hasVerifiedAccess(telegramId: number): boolean {
+    return this.repository.findByTelegramId(telegramId)?.status === "verified";
+  }
+
+  canAccessSettingsMenu(telegramId: number): boolean {
+    return (
+      this.hasVerifiedAccess(telegramId) &&
+      [PERMISSIONS.MENU_TIMEZONE, PERMISSIONS.MENU_LANGUAGE, PERMISSIONS.MENU_ADMIN_PANEL].some(
+        (permission) => this.hasPermission(telegramId, permission),
+      )
+    );
+  }
+
+  canAccessAdminPanel(telegramId: number): boolean {
+    return this.hasPermission(telegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+  }
+
+  canAccessUserMenu(telegramId: number): boolean {
+    return (
+      this.hasPermission(telegramId, PERMISSIONS.MENU_ADMIN_PANEL) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_USERS) &&
+      this.hasPermission(telegramId, PERMISSIONS.VERIFICATION_READ)
+    );
+  }
+
+  canAccessRoleMenu(telegramId: number): boolean {
+    return (
+      this.isSuperAdmin(telegramId) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_ADMIN_PANEL) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_ROLES)
+    );
+  }
+
+  canAccessPermissionMenu(telegramId: number): boolean {
+    return (
+      this.isSuperAdmin(telegramId) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_ADMIN_PANEL) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_PERMISSIONS)
+    );
+  }
+
   listUsers(actorTelegramId: number, status: UserStatus, offset: number, limit: number) {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requirePermission(actorTelegramId, PERMISSIONS.VERIFICATION_READ);
     return this.repository.listUsers(status, offset, limit);
   }
 
   countUsers(actorTelegramId: number, status: UserStatus): number {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requirePermission(actorTelegramId, PERMISSIONS.VERIFICATION_READ);
     return this.repository.countUsers(status);
   }
 
   listPendingRequests(actorTelegramId: number, offset: number, limit: number) {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requirePermission(actorTelegramId, PERMISSIONS.VERIFICATION_READ);
     return this.repository.listPendingRequests(offset, limit);
   }
 
   countPendingRequests(actorTelegramId: number): number {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requirePermission(actorTelegramId, PERMISSIONS.VERIFICATION_READ);
     return this.repository.countPendingRequests();
   }
@@ -86,7 +135,39 @@ export class UserService {
     return this.repository.getTimeZone(telegramId);
   }
 
-  private requireRoleManager(actorTelegramId: number): void {
+  setTimeZone(actorTelegramId: number, timeZone: string): string {
+    if (!this.hasVerifiedAccess(actorTelegramId)) {
+      throw new Error("Only verified users can change settings.");
+    }
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_TIMEZONE);
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone }).format();
+      if (!Intl.supportedValuesOf("timeZone").includes(timeZone)) {
+        throw new Error("Unsupported time zone.");
+      }
+    } catch {
+      throw new Error("Invalid time zone.");
+    }
+    this.repository.setTimeZone(actorTelegramId, timeZone);
+    return timeZone;
+  }
+
+  setLanguage(actorTelegramId: number, language: Language): Language {
+    if (!this.hasVerifiedAccess(actorTelegramId)) {
+      throw new Error("Only verified users can change settings.");
+    }
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_LANGUAGE);
+    if (language !== "id" && language !== "en") throw new Error("Unsupported language.");
+    this.repository.setLanguage(actorTelegramId, language);
+    return language;
+  }
+
+  private requireRoleManager(
+    actorTelegramId: number,
+    menuPermission: Permission = PERMISSIONS.MENU_ROLES,
+  ): void {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, menuPermission);
     this.requirePermission(actorTelegramId, PERMISSIONS.ROLES_MANAGE);
     if (!this.isSuperAdmin(actorTelegramId)) {
       throw new Error("Only the configured super administrator can manage roles and permissions.");
@@ -148,13 +229,34 @@ export class UserService {
     return this.repository.countRoleMembers(roleId);
   }
 
-  listPermissions(actorTelegramId: number): PermissionDefinition[] {
-    this.requireRoleManager(actorTelegramId);
+  listPermissions(
+    actorTelegramId: number,
+    menuPermission: Permission = PERMISSIONS.MENU_PERMISSIONS,
+  ): PermissionDefinition[] {
+    if (
+      menuPermission !== PERMISSIONS.MENU_ROLES &&
+      menuPermission !== PERMISSIONS.MENU_PERMISSIONS &&
+      menuPermission !== PERMISSIONS.MENU_USERS
+    ) {
+      throw new Error("Invalid permission catalog access.");
+    }
+    this.requireRoleManager(actorTelegramId, menuPermission);
     return this.repository.listPermissions();
   }
 
-  findPermission(actorTelegramId: number, permissionId: number): PermissionDefinition | null {
-    this.requireRoleManager(actorTelegramId);
+  findPermission(
+    actorTelegramId: number,
+    permissionId: number,
+    menuPermission: Permission = PERMISSIONS.MENU_PERMISSIONS,
+  ): PermissionDefinition | null {
+    if (
+      menuPermission !== PERMISSIONS.MENU_ROLES &&
+      menuPermission !== PERMISSIONS.MENU_PERMISSIONS &&
+      menuPermission !== PERMISSIONS.MENU_USERS
+    ) {
+      throw new Error("Invalid permission catalog access.");
+    }
+    this.requireRoleManager(actorTelegramId, menuPermission);
     return this.repository.findPermissionById(permissionId);
   }
 
@@ -163,7 +265,7 @@ export class UserService {
     name: string,
     description: string,
   ): PermissionDefinition {
-    this.requireRoleManager(actorTelegramId);
+    this.requireRoleManager(actorTelegramId, PERMISSIONS.MENU_PERMISSIONS);
     const normalizedName = this.validateCatalogName(name, "permission");
     const normalizedDescription = this.validateDescription(description);
     return this.repository.createPermission(normalizedName, normalizedDescription);
@@ -175,7 +277,7 @@ export class UserService {
     name: string,
     description: string,
   ): PermissionDefinition {
-    this.requireRoleManager(actorTelegramId);
+    this.requireRoleManager(actorTelegramId, PERMISSIONS.MENU_PERMISSIONS);
     const current = this.repository.findPermissionById(permissionId);
     if (!current) throw new Error("Permission not found.");
     if ((Object.values(PERMISSIONS) as string[]).includes(current.name)) {
@@ -187,7 +289,7 @@ export class UserService {
   }
 
   deletePermission(actorTelegramId: number, permissionId: number): void {
-    this.requireRoleManager(actorTelegramId);
+    this.requireRoleManager(actorTelegramId, PERMISSIONS.MENU_PERMISSIONS);
     const permission = this.repository.findPermissionById(permissionId);
     if (!permission) throw new Error("Permission not found.");
     if ((Object.values(PERMISSIONS) as string[]).includes(permission.name)) {
@@ -219,6 +321,8 @@ export class UserService {
   }
 
   assignRole(actorTelegramId: number, targetTelegramId: number, roleId: number): void {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requireRoleManager(actorTelegramId);
     const role = this.repository.findRoleById(roleId);
     if (!role) throw new Error("Role not found.");
@@ -237,7 +341,17 @@ export class UserService {
     }
     const currentRoles = this.repository.listUserRoles(targetTelegramId);
     const enabled = !currentRoles.includes(roleId);
-    if (enabled) {
+    if (
+      enabled &&
+      role.permissions.some(
+        (permission) =>
+          permission === PERMISSIONS.VERIFICATION_READ ||
+          permission === PERMISSIONS.VERIFICATION_VERIFY ||
+          permission === PERMISSIONS.VERIFICATION_REJECT ||
+          permission === PERMISSIONS.USERS_BLOCK ||
+          permission === PERMISSIONS.MENU_USERS,
+      )
+    ) {
       const assignedRoleIds = this.repository.listUserRoles(targetTelegramId);
       const hasPanelAccess = this.repository
         .listRoles()
@@ -279,32 +393,9 @@ export class UserService {
     return this.repository.getLanguage(telegramId);
   }
 
-  setLanguage(telegramId: number, language: Language): Language {
-    if (this.repository.findByTelegramId(telegramId)?.status !== "verified") {
-      throw new Error("Only verified users can change settings.");
-    }
-    if (language !== "id" && language !== "en") throw new Error("Unsupported language.");
-    this.repository.setLanguage(telegramId, language);
-    return language;
-  }
-
-  setTimeZone(actorTelegramId: number, timeZone: string): string {
-    if (this.repository.findByTelegramId(actorTelegramId)?.status !== "verified") {
-      throw new Error("Only verified users can change settings.");
-    }
-    try {
-      new Intl.DateTimeFormat("en-US", { timeZone }).format();
-      if (!Intl.supportedValuesOf("timeZone").includes(timeZone)) {
-        throw new Error("Unsupported time zone.");
-      }
-    } catch {
-      throw new Error("Invalid time zone.");
-    }
-    this.repository.setTimeZone(actorTelegramId, timeZone);
-    return timeZone;
-  }
-
   listAssignedRoles(actorTelegramId: number, targetTelegramId: number): number[] {
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requireRoleManager(actorTelegramId);
     return this.repository.listUserRoles(targetTelegramId);
   }
@@ -322,6 +413,8 @@ export class UserService {
       unblock: PERMISSIONS.USERS_BLOCK,
       delete_request: PERMISSIONS.VERIFICATION_REJECT,
     } as const;
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_ADMIN_PANEL);
+    this.requirePermission(actorTelegramId, PERMISSIONS.MENU_USERS);
     this.requirePermission(actorTelegramId, permissionByAction[action]);
     if (actorTelegramId === targetTelegramId) {
       throw new Error("Administrators cannot moderate their own account.");

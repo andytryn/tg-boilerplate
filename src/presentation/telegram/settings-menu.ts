@@ -43,19 +43,23 @@ export async function showSettingsMenu(
     });
     return;
   }
-  if (users.findByTelegramId(context.from.id)?.status !== "verified") {
+  if (!users.canAccessSettingsMenu(context.from.id)) {
     await context.answerCallbackQuery({
-      text: t(users.getLanguage(context.from.id), "notVerified"),
+      text: t(users.getLanguage(context.from.id), "accessDenied"),
       show_alert: true,
     });
     return;
   }
 
   const language = users.getLanguage(context.from.id);
-  const keyboard = new InlineKeyboard()
-    .text(t(language, "timezone"), "settings:timezone")
-    .text(t(language, "language"), "settings:language");
-  if (users.isTrustedAdmin(context.from.id)) {
+  const keyboard = new InlineKeyboard();
+  if (users.hasPermission(context.from.id, "settings:timezone")) {
+    keyboard.text(t(language, "timezone"), "settings:timezone");
+  }
+  if (users.hasPermission(context.from.id, "settings:language")) {
+    keyboard.text(t(language, "language"), "settings:language");
+  }
+  if (users.canAccessAdminPanel(context.from.id)) {
     keyboard.row().text(t(language, "admin"), "admin:home");
   }
   keyboard.row().text(t(language, "home"), "menu:home");
@@ -76,9 +80,9 @@ export async function showTimeZoneMenu(
     });
     return;
   }
-  if (users.findByTelegramId(context.from.id)?.status !== "verified") {
+  if (!users.hasPermission(context.from.id, "settings:timezone")) {
     await context.answerCallbackQuery({
-      text: t(users.getLanguage(context.from.id), "notVerified"),
+      text: t(users.getLanguage(context.from.id), "accessDenied"),
       show_alert: true,
     });
     return;
@@ -98,10 +102,10 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      users.findByTelegramId(context.from.id)?.status !== "verified"
+      !users.hasPermission(context.from.id, "settings:timezone")
     ) {
       await context.answerCallbackQuery({
-        text: t(context.from ? users.getLanguage(context.from.id) : "id", "notVerified"),
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
         show_alert: true,
       });
       return;
@@ -130,9 +134,9 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
     if (context.message.text.startsWith("/")) return next();
 
     const language = users.getLanguage(telegramId);
-    if (users.findByTelegramId(telegramId)?.status !== "verified") {
+    if (!users.hasPermission(telegramId, "settings:timezone")) {
       pendingTimeZoneInputs.delete(telegramId);
-      await context.reply(t(language, "notVerified"));
+      await context.reply(t(language, "accessDenied"));
       return;
     }
     try {
@@ -159,6 +163,13 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       });
       return;
     }
+    if (!users.hasPermission(context.from.id, "settings:language")) {
+      await context.answerCallbackQuery({
+        text: t(users.getLanguage(context.from.id), "accessDenied"),
+        show_alert: true,
+      });
+      return;
+    }
     const language = users.getLanguage(context.from.id);
     const keyboard = new InlineKeyboard()
       .text(`${language === "id" ? "✅ " : ""}🇮🇩 Bahasa Indonesia`, "language:set:id")
@@ -174,10 +185,10 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      users.findByTelegramId(context.from.id)?.status !== "verified"
+      !users.hasPermission(context.from.id, "settings:language")
     ) {
       await context.answerCallbackQuery({
-        text: t(context.from ? users.getLanguage(context.from.id) : "id", "notVerified"),
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
         show_alert: true,
       });
       return;
@@ -195,9 +206,9 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       });
       return;
     }
-    if (users.findByTelegramId(context.from.id)?.status !== "verified") {
+    if (!users.hasPermission(context.from.id, "settings:timezone")) {
       await context.answerCallbackQuery({
-        text: t(users.getLanguage(context.from.id), "notVerified"),
+        text: t(users.getLanguage(context.from.id), "accessDenied"),
         show_alert: true,
       });
       return;

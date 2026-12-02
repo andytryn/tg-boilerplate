@@ -322,6 +322,15 @@ describe("UserService", () => {
     assert.equal(service.countPendingRequests(100), 1);
     assert.equal(service.isTrustedAdmin(100), true);
     assert.equal(service.isTrustedAdmin(200), false);
+    assert.equal(
+      Object.values(PERMISSIONS).every((permission) => service.hasPermission(100, permission)),
+      true,
+    );
+    assert.equal(service.canAccessSettingsMenu(100), true);
+    assert.equal(service.canAccessAdminPanel(100), true);
+    assert.equal(service.canAccessUserMenu(100), true);
+    assert.equal(service.canAccessRoleMenu(100), true);
+    assert.equal(service.canAccessPermissionMenu(100), true);
     assert.deepEqual(service.listAssignedRoles(100, 100), [1]);
     assert.deepEqual(service.listAssignedRoles(100, 200), [2]);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_READ), false);
@@ -397,10 +406,10 @@ describe("UserService", () => {
 
     const accountApprover = service.createRole(100, "account_approver", "Review user accounts");
     const verifyPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_VERIFY);
     const readPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
     assert.ok(verifyPermission && readPermission);
     service.setRolePermissionById(100, accountApprover.id, verifyPermission.id, true);
@@ -446,13 +455,13 @@ describe("UserService", () => {
     const accountApprover = service.createRole(100, "account_approver", "Review requests");
     const reader = service.createRole(100, "reader", "Read requests");
     const readPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
     const verifyPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_VERIFY);
     const rejectPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_REJECT);
     assert.ok(readPermission && verifyPermission && rejectPermission);
     service.setRolePermissionById(100, accountApprover.id, readPermission.id, true);
@@ -469,13 +478,14 @@ describe("UserService", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     register(service, 100, "Administrator");
     assert.equal(service.listRoles(100).length, 2);
-    assert.equal(service.listPermissions(100).length, 5);
+    assert.equal(service.listPermissions(100, PERMISSIONS.MENU_ROLES).length, 13);
+    assert.equal(service.listPermissions(100).length, 13);
     const supportAgent = service.createRole(100, "support_agent", "Review requests");
     const blockPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((item) => item.name === PERMISSIONS.USERS_BLOCK);
     const managePermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((item) => item.name === PERMISSIONS.ROLES_MANAGE);
     assert.ok(blockPermission && managePermission);
     service.setRolePermissionById(100, supportAgent.id, blockPermission.id, true);
@@ -509,7 +519,7 @@ describe("UserService", () => {
     const role = service.createRole(100, "content_editor", "Manage editorial content");
     const permission = service.createPermission(100, "content:edit", "Edit content");
     const panelPermission = service
-      .listPermissions(100)
+      .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
     assert.ok(panelPermission);
     assert.equal(role.name, "content_editor");
@@ -582,7 +592,7 @@ describe("UserService", () => {
     assert.throws(() => service.assignRole(100, 200, 1), /super_admin/i);
   });
 
-  it("stores language per verified account", () => {
+  it("stores language per verified account and checks its independent menu permission", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     register(service, 100, "Administrator");
     register(service, 200, "Member");
@@ -591,6 +601,22 @@ describe("UserService", () => {
     assert.equal(service.getLanguage(100), "en");
     assert.equal(service.getLanguage(200), "id");
     assert.throws(() => service.setLanguage(200, "en"), /verified/i);
+    const languagePermission = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((permission) => permission.name === PERMISSIONS.MENU_LANGUAGE);
+    const panelPermission = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((permission) => permission.name === PERMISSIONS.VERIFICATION_READ);
+    assert.ok(languagePermission && panelPermission);
+    const languageRole = service.createRole(100, "language_manager", "Manage language settings");
+    service.setRolePermissionById(100, languageRole.id, languagePermission.id, true);
+    service.setRolePermissionById(100, languageRole.id, panelPermission.id, true);
+    service.moderate(100, 200, "verify");
+    service.assignRole(100, 200, languageRole.id);
+    assert.equal(service.canAccessSettingsMenu(200), true);
+    assert.equal(service.hasPermission(200, PERMISSIONS.MENU_TIMEZONE), false);
+    assert.throws(() => service.setTimeZone(200, "UTC"), /permission/i);
+    assert.equal(service.setLanguage(200, "en"), "en");
   });
 
   it("validates and stores time zone per verified user", () => {

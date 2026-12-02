@@ -12,3 +12,14 @@ INSERT OR IGNORE INTO permissions (name, description) VALUES
   ('verification:reject', 'Reject account verification requests'),
   ('users:block', 'Block user accounts'),
   ('roles:manage', 'Manage administrative roles');
+
+-- migration: 003-seed-feature-menu-permissions
+INSERT OR IGNORE INTO permissions (name, description) VALUES
+  ('settings:timezone', 'Open and update the time-zone menu'),
+  ('settings:language', 'Open and update the language menu'),
+  ('admin:panel', 'Open the administrator panel'),
+  ('admin:users', 'Open the user administration menu'),
+  ('admin:roles', 'Open role management'),
+  ('admin:permissions', 'Open permission management'),
+  ('bot:restart', 'Restart the bot process'),
+  ('bot:shutdown', 'Shut down the bot process');

@@ -30,6 +30,14 @@ export const PERMISSIONS = {
   VERIFICATION_REJECT: "verification:reject",
   USERS_BLOCK: "users:block",
   ROLES_MANAGE: "roles:manage",
+  MENU_TIMEZONE: "settings:timezone",
+  MENU_LANGUAGE: "settings:language",
+  MENU_ADMIN_PANEL: "admin:panel",
+  MENU_USERS: "admin:users",
+  MENU_ROLES: "admin:roles",
+  MENU_PERMISSIONS: "admin:permissions",
+  BOT_RESTART: "bot:restart",
+  BOT_SHUTDOWN: "bot:shutdown",
 } as const;
 
 export type Permission = string;
