@@ -151,8 +151,9 @@ tg-boilerplate/
 │   │   └── sqlite/
 │   │       ├── database.ts                     # SQLite connection and migration startup
 │   │       ├── migration-runner.ts             # Applies per-table migration sections once
+│   │       ├── migration-runner.spec.ts         # Tests migration apply, upgrade, rollback, and rerun behavior
 │   │       ├── user-repository.ts              # SQLite persistence adapter
-│   │       └── user-repository.spec.ts
+│   │       └── user-repository.spec.ts          # Repository persistence and legacy migration tests
 │   ├── presentation/
 │   │   └── telegram/
 │   │       ├── locales/

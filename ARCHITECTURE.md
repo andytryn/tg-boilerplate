@@ -65,6 +65,8 @@ Each file owns exactly one table: its `CREATE TABLE`, indexes, table-specific se
 
 Split each file into uniquely named sections using `-- migration: <id>` headers. The runner records `<filename-without-extension>:<id>` in `schema_migrations` in the same transaction as the SQL, and skips sections already applied. Once a section has been applied, do not edit or remove it; append a new uniquely named section to that table's file for a follow-up change, so existing databases receive it exactly once. New tables get a new file; changes to an existing table do not create another migration file. Use additive, data-preserving changes where possible, and include any required backfill in the owning table's section.
 
+Every implementation or migration change must include or update a relevant `*.spec.ts` test. Run SQL migration tests against SQLite and assert the resulting schema/data, safe reruns, and preservation of existing data when upgrading a table. Run focused specs while developing and `pnpm check` before completing the change.
+
 ## Running and checks
 
 Copy `.env.example` to `.env`, set `BOT_TOKEN` and numeric `TELEGRAM_SUPERADMIN_ID`, then run `pnpm install` and `pnpm dev`. Use `pnpm check` for typecheck, tests, lint, and formatting validation. Configuration includes `LOG_LEVEL` and `DATABASE_PATH`.

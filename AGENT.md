@@ -15,4 +15,4 @@
 - Never store tokens or secrets in source, documentation, or committed files.
 - The configured `TELEGRAM_SUPERADMIN_ID` is the only account bootstrapped as verified; do not promote an arbitrary first user.
 - Keep `README.md`, `ARCHITECTURE.md`, and this file relevant to actual behavior; ensure the README project tree lists existing source, test, and per-table migration files accurately. Document and preserve the one-table-per-SQL-file rule.
-- Run `pnpm check` after code changes and report any failures accurately.
+- Every behavior or database migration change must include or update a relevant `*.spec.ts` test. Test migrations against SQLite, covering the resulting schema/data and rerun/idempotency behavior; when a migration updates an existing schema, verify legacy data is preserved. Run the focused spec during development and `pnpm check` before completion; report failures accurately.
