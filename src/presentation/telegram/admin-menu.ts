@@ -39,12 +39,10 @@ export function formatAlignedAccountRows(rows: [string, string][]): string {
 
 export function formatPermissionEntries(
   entries: { permission: string; description: string; roles: string }[],
-): string {
-  return entries
-    .map(({ permission, description, roles }) =>
-      [`🔑 ${permission}`, `   ${description}`, `   👥 ${roles}`].map(escapeHtml).join("\n"),
-    )
-    .join("\n\n");
+): string[] {
+  return entries.map(({ permission, description, roles }) =>
+    [`🔑 ${permission}`, `   ${description}`, `   👥 ${roles}`].map(escapeHtml).join("\n"),
+  );
 }
 
 export function formatAccountDate(timestamp: string, timeZone: string): string {
@@ -257,9 +255,11 @@ async function showPermissions(context: Context, users: UserService): Promise<vo
     .text(t(language, "roleMenu"), "admin:roles")
     .row()
     .text(t(language, "back"), "admin:home");
-  const entriesText = formatPermissionEntries(entries);
+  const entriesText = formatPermissionEntries(entries)
+    .map((entry) => `<pre>${entry}</pre>`)
+    .join("\n\n");
   await context.editMessageText(
-    `${t(language, "permissionListTitle")}\n\n${entriesText ? `<pre>${entriesText}</pre>` : t(language, "noPermissions")}`,
+    `${t(language, "permissionListTitle")}\n\n${entriesText || t(language, "noPermissions")}`,
     { parse_mode: "HTML", reply_markup: keyboard },
   );
   await context.answerCallbackQuery();

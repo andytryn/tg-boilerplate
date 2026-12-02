@@ -26,7 +26,7 @@ test("formats account detail rows with aligned labels and spacing only", () => {
 });
 
 test("formats permission entries as readable preformatted blocks", () => {
-  assert.equal(
+  assert.deepEqual(
     formatPermissionEntries([
       {
         permission: "roles:manage",
@@ -40,23 +40,18 @@ test("formats permission entries as readable preformatted blocks", () => {
       },
     ]),
     [
-      "🔑 roles:manage",
-      "   Kelola peran moderator",
-      "   👥 Dimiliki oleh: 👑 Admin Utama",
-      "",
-      "🔑 users:block",
-      "   Blokir akun pengguna",
-      "   👥 Dimiliki oleh: 👑 Admin Utama",
-    ].join("\n"),
+      "🔑 roles:manage\n   Kelola peran moderator\n   👥 Dimiliki oleh: 👑 Admin Utama",
+      "🔑 users:block\n   Blokir akun pengguna\n   👥 Dimiliki oleh: 👑 Admin Utama",
+    ],
   );
 });
 
 test("escapes HTML in permission entries", () => {
-  assert.equal(
+  assert.deepEqual(
     formatPermissionEntries([
       { permission: "test<permission", description: "A & B", roles: "<admin>" },
     ]),
-    "🔑 test&lt;permission\n   A &amp; B\n   👥 &lt;admin&gt;",
+    ["🔑 test&lt;permission\n   A &amp; B\n   👥 &lt;admin&gt;"],
   );
 });
 
