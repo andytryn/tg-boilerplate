@@ -84,10 +84,11 @@ async function showRoles(context: Context, users: UserService): Promise<void> {
     keyboard.text(t(language, "roleMenu"), "admin:roles").row();
   }
   keyboard.text(t(language, "back"), "admin:home");
-  await context.editMessageText(
-    `${t(language, "rolesTitle")}\n━━━━━━━━━━━━━━━━━━━━\n${roles.length === 0 ? t(language, "roleEmpty") : ""}`,
-    { reply_markup: keyboard },
-  );
+  const text =
+    roles.length === 0
+      ? `${t(language, "rolesTitle")}\n\n${t(language, "roleEmpty")}`
+      : t(language, "rolesTitle");
+  await context.editMessageText(text, { reply_markup: keyboard });
   await context.answerCallbackQuery();
 }
 
@@ -190,7 +191,7 @@ async function showPermissions(context: Context, users: UserService): Promise<vo
     .row()
     .text(t(language, "back"), "admin:home");
   await context.editMessageText(
-    `${t(language, "permissionListTitle")}\n━━━━━━━━━━━━━━━━━━━━\n${lines.join("\n") || t(language, "noPermissions")}`,
+    `${t(language, "permissionListTitle")}\n\n${lines.join("\n\n") || t(language, "noPermissions")}`,
     { reply_markup: keyboard },
   );
   await context.answerCallbackQuery();
@@ -251,8 +252,8 @@ async function showUserList(
   keyboard.row().text(t(language, "back"), "admin:users");
   const text =
     total === 0
-      ? `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "emptyList")}`
-      : `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "listPage", { page: page + 1, total })}`;
+      ? `${statusTitle(status, language)}\n\n${t(language, "emptyList")}`
+      : `${statusTitle(status, language)}\n\n${t(language, "listPage", { page: page + 1, total })}`;
   await context.editMessageText(text, { reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();
 }
@@ -286,8 +287,8 @@ async function showPending(
   const pendingTitle = statusTitle("pending", language);
   await context.editMessageText(
     total === 0
-      ? `${pendingTitle}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "noPending")}`
-      : `${pendingTitle}\n━━━━━━━━━━━━━━━━━━━━\n${language === "id" ? `Halaman ${page + 1} · Total ${total}` : `Page ${page + 1} · Total ${total}`}\n${t(language, "reviewRequests")}`,
+      ? `${pendingTitle}\n\n${t(language, "noPending")}`
+      : `${pendingTitle}\n\n${t(language, "pendingPage", { page: page + 1, total })}\n${t(language, "reviewRequests")}`,
     { reply_markup: keyboard },
   );
   if (answerCallback) await context.answerCallbackQuery();
@@ -335,12 +336,8 @@ async function showUserDetail(
       keyboard
         .text(
           users.isModerator(telegramId)
-            ? language === "id"
-              ? "➖ Cabut role moderator"
-              : "➖ Revoke moderator"
-            : language === "id"
-              ? "➕ Jadikan moderator"
-              : "➕ Make moderator",
+            ? t(language, "revokeModeratorLabel")
+            : t(language, "verifyActionLabel"),
           users.isModerator(telegramId)
             ? `admin:role:revoke:${telegramId}:${page}`
             : `admin:role:grant:${telegramId}:${page}`,
@@ -362,11 +359,11 @@ async function showUserDetail(
   );
   const text = [
     t(language, "accountDetail", { id: user.telegramId }),
-    "━━━━━━━━━━━━━━━━━━━━",
-    `${t(language, "name")}: ${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`,
-    `${t(language, "username")}: ${user.username ? `@${user.username}` : "—"}`,
+    "",
+    `👤 ${t(language, "name")}: ${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`,
+    `🔗 ${t(language, "username")}: ${user.username ? `@${user.username}` : "—"}`,
     `${t(language, "status")}: ${statusLabel(user.status, language)}`,
-    `${t(language, "created")}: ${new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: users.getTimeZone(context.from.id) }).format(new Date(user.createdAt))}`,
+    `🗓️ ${t(language, "created")}: ${new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: users.getTimeZone(context.from.id) }).format(new Date(user.createdAt))}`,
   ].join("\n");
   await context.editMessageText(text, { reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();

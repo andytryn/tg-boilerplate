@@ -82,7 +82,7 @@ export function createTelegramBot(
     }
     if (user.status !== "verified") {
       await context.reply(
-        `${t(language, "greeting", { name: user.firstName })}\n━━━━━━━━━━━━━━━━━━━━\n${statusMessage(user.status, language)}`,
+        `${t(language, "greeting", { name: user.firstName })}\n\n${statusMessage(user.status, language)}`,
       );
       return;
     }
