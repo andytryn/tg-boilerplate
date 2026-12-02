@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { escapeHtml, formatAlignedAccountRows, roleNotificationMessage } from "./shared.js";
+import { mainMenuKeyboard } from "./bot.js";
 import { t } from "./i18n.js";
+
+test("shows main-menu buttons only for independently authorized panels", () => {
+  assert.deepEqual(mainMenuKeyboard("en", { settings: false, admin: false }), undefined);
+  assert.deepEqual(
+    mainMenuKeyboard("en", { settings: true, admin: false })
+      ?.inline_keyboard.flat()
+      .map((button) => ("callback_data" in button ? button.callback_data : undefined)),
+    ["settings:open"],
+  );
+  assert.deepEqual(
+    mainMenuKeyboard("en", { settings: false, admin: true })
+      ?.inline_keyboard.flat()
+      .map((button) => ("callback_data" in button ? button.callback_data : undefined)),
+    ["admin:home"],
+  );
+});
 
 test("aligns verification request details with padding", () => {
   assert.equal(

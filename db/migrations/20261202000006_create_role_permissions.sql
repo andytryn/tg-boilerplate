@@ -46,6 +46,26 @@ WHERE roles.name = 'super_admin'
     'bot:shutdown'
   );
 
+-- migration: 007-grant-super-admin-bot-menu-permission
+INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+SELECT roles.id, permissions.id
+FROM roles CROSS JOIN permissions
+WHERE roles.name = 'super_admin'
+  AND permissions.name = 'admin:bot';
+
+-- migration: 008-grant-super-admin-all-permissions
+INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+SELECT roles.id, permissions.id
+FROM roles CROSS JOIN permissions
+WHERE roles.name = 'super_admin';
+
+CREATE TRIGGER IF NOT EXISTS grant_new_permissions_to_super_admin
+AFTER INSERT ON permissions
+BEGIN
+  INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+  SELECT roles.id, NEW.id FROM roles WHERE roles.name = 'super_admin';
+END;
+
 CREATE TRIGGER IF NOT EXISTS protect_users_role_permissions_insert
 BEFORE INSERT ON role_permissions
 WHEN (SELECT name FROM roles WHERE id = NEW.role_id) = 'users'

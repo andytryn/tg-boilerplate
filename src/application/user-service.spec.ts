@@ -128,6 +128,8 @@ class MemoryUserRepository implements UserRepository {
     }
     const permission = { id: this.nextPermissionId++, name, description };
     this.customPermissions.push(permission);
+    const superAdmin = this.roles.find((role) => role.name === "super_admin");
+    if (superAdmin && !superAdmin.permissions.includes(name)) superAdmin.permissions.push(name);
     return permission;
   }
 
@@ -327,6 +329,11 @@ describe("UserService", () => {
       true,
     );
     assert.equal(service.canAccessSettingsMenu(100), true);
+    assert.equal(service.canAccessTimeZoneMenu(100), true);
+    assert.equal(service.canAccessLanguageMenu(100), true);
+    assert.equal(service.canAccessBotMenu(100), true);
+    assert.equal(service.canRestartBot(100), true);
+    assert.equal(service.canShutdownBot(100), true);
     assert.equal(service.canAccessAdminPanel(100), true);
     assert.equal(service.canAccessUserMenu(100), true);
     assert.equal(service.canAccessRoleMenu(100), true);
@@ -454,6 +461,12 @@ describe("UserService", () => {
     service.moderate(100, 400, "verify");
     const accountApprover = service.createRole(100, "account_approver", "Review requests");
     const reader = service.createRole(100, "reader", "Read requests");
+    const usersMenuPermission = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((item) => item.name === PERMISSIONS.MENU_USERS);
+    const panelMenuPermission = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((item) => item.name === PERMISSIONS.MENU_ADMIN_PANEL);
     const readPermission = service
       .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
@@ -463,7 +476,15 @@ describe("UserService", () => {
     const rejectPermission = service
       .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_REJECT);
-    assert.ok(readPermission && verifyPermission && rejectPermission);
+    assert.ok(
+      usersMenuPermission &&
+        panelMenuPermission &&
+        readPermission &&
+        verifyPermission &&
+        rejectPermission,
+    );
+    service.setRolePermissionById(100, accountApprover.id, usersMenuPermission.id, true);
+    service.setRolePermissionById(100, accountApprover.id, panelMenuPermission.id, true);
     service.setRolePermissionById(100, accountApprover.id, readPermission.id, true);
     service.setRolePermissionById(100, accountApprover.id, verifyPermission.id, true);
     service.setRolePermissionById(100, accountApprover.id, rejectPermission.id, true);
@@ -478,8 +499,8 @@ describe("UserService", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     register(service, 100, "Administrator");
     assert.equal(service.listRoles(100).length, 2);
-    assert.equal(service.listPermissions(100, PERMISSIONS.MENU_ROLES).length, 13);
-    assert.equal(service.listPermissions(100).length, 13);
+    assert.equal(service.listPermissions(100, PERMISSIONS.MENU_ROLES).length, 15);
+    assert.equal(service.listPermissions(100).length, 15);
     const supportAgent = service.createRole(100, "support_agent", "Review requests");
     const blockPermission = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)
@@ -518,6 +539,7 @@ describe("UserService", () => {
     service.moderate(100, member.telegramId, "verify");
     const role = service.createRole(100, "content_editor", "Manage editorial content");
     const permission = service.createPermission(100, "content:edit", "Edit content");
+    assert.equal(service.hasPermission(100, permission.name), true);
     const panelPermission = service
       .listPermissions(100, PERMISSIONS.MENU_USERS)
       .find((item) => item.name === PERMISSIONS.VERIFICATION_READ);
@@ -593,7 +615,8 @@ describe("UserService", () => {
   });
 
   it("stores language per verified account and checks its independent menu permission", () => {
-    const service = new UserService(new MemoryUserRepository(), 100);
+    const repository = new MemoryUserRepository();
+    const service = new UserService(repository, 100);
     register(service, 100, "Administrator");
     register(service, 200, "Member");
     assert.equal(service.getLanguage(100), "id");
@@ -604,19 +627,43 @@ describe("UserService", () => {
     const languagePermission = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((permission) => permission.name === PERMISSIONS.MENU_LANGUAGE);
+    const settingsMenuPermission = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((permission) => permission.name === PERMISSIONS.MENU_SETTINGS_PANEL);
     const panelPermission = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((permission) => permission.name === PERMISSIONS.VERIFICATION_READ);
-    assert.ok(languagePermission && panelPermission);
+    assert.ok(languagePermission && settingsMenuPermission && panelPermission);
     const languageRole = service.createRole(100, "language_manager", "Manage language settings");
     service.setRolePermissionById(100, languageRole.id, languagePermission.id, true);
+    service.setRolePermissionById(100, languageRole.id, settingsMenuPermission.id, true);
     service.setRolePermissionById(100, languageRole.id, panelPermission.id, true);
     service.moderate(100, 200, "verify");
     service.assignRole(100, 200, languageRole.id);
     assert.equal(service.canAccessSettingsMenu(200), true);
+    assert.equal(service.canAccessLanguageMenu(200), true);
+    assert.equal(service.canAccessTimeZoneMenu(200), false);
+    assert.equal(service.canAccessAdminPanel(200), false);
     assert.equal(service.hasPermission(200, PERMISSIONS.MENU_TIMEZONE), false);
     assert.throws(() => service.setTimeZone(200, "UTC"), /permission/i);
     assert.equal(service.setLanguage(200, "en"), "en");
+
+    const settingsOnlyRole = service.createRole(100, "settings_panel", "Open settings");
+    service.setRolePermissionById(100, settingsOnlyRole.id, settingsMenuPermission.id, true);
+    register(service, 300, "Settings user");
+    service.moderate(100, 300, "verify");
+    service.assignRole(100, 300, settingsOnlyRole.id);
+    assert.equal(service.canAccessSettingsMenu(300), true);
+    assert.equal(service.canAccessTimeZoneMenu(300), false);
+    assert.equal(service.canAccessLanguageMenu(300), false);
+    assert.throws(() => service.setLanguage(300, "en"), /permission/i);
+
+    const languagePermissionId = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((permission) => permission.name === PERMISSIONS.MENU_LANGUAGE)?.id;
+    assert.ok(languagePermissionId);
+    repository.setRolePermissionById(settingsOnlyRole.id, languagePermissionId, true);
+    assert.equal(service.canAccessLanguageMenu(300), true);
   });
 
   it("validates and stores time zone per verified user", () => {

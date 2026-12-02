@@ -196,12 +196,21 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   createPermission(name: string, description: string): PermissionDefinition {
-    const result = this.database
-      .prepare("INSERT INTO permissions (name, description) VALUES (?, ?)")
-      .run(name, description);
-    const permission = this.findPermissionById(Number(result.lastInsertRowid));
-    if (!permission) throw new Error("Failed to load created permission.");
-    return permission;
+    const transaction = this.database.transaction(() => {
+      const result = this.database
+        .prepare("INSERT INTO permissions (name, description) VALUES (?, ?)")
+        .run(name, description);
+      this.database
+        .prepare(
+          `INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+           SELECT roles.id, ? FROM roles WHERE roles.name = 'super_admin'`,
+        )
+        .run(Number(result.lastInsertRowid));
+      const permission = this.findPermissionById(Number(result.lastInsertRowid));
+      if (!permission) throw new Error("Failed to load created permission.");
+      return permission;
+    });
+    return transaction();
   }
 
   updatePermission(permissionId: number, name: string, description: string): PermissionDefinition {

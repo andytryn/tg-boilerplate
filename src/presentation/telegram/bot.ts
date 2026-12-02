@@ -1,11 +1,24 @@
 import { Bot, InlineKeyboard } from "grammy";
 import type { UserService } from "../../application/user-service.js";
-import type { User } from "../../domain/user.js";
+import type { Language, User } from "../../domain/user.js";
 import { t } from "./i18n.js";
 import { logger } from "../../infrastructure/logging/logger.js";
 import { registerAdminMenu } from "./admin-menu.js";
 import { isPrivateChat, notifyVerificationReviewers, statusMessage } from "./shared.js";
 import { cancelPendingInput, registerSettingsMenu } from "./settings-menu.js";
+
+export function mainMenuKeyboard(
+  language: Language,
+  access: { settings: boolean; admin: boolean },
+): InlineKeyboard | undefined {
+  const keyboard = new InlineKeyboard();
+  if (access.settings) keyboard.text(t(language, "settingsButton"), "settings:open");
+  if (access.admin) {
+    if (access.settings) keyboard.row();
+    keyboard.text(t(language, "admin"), "admin:home");
+  }
+  return access.settings || access.admin ? keyboard : undefined;
+}
 
 export function createTelegramBot(
   token: string,
@@ -97,9 +110,12 @@ export function createTelegramBot(
       );
       return;
     }
-    const keyboard = new InlineKeyboard().text(t(language, "settingsButton"), "settings:open");
+    const keyboard = mainMenuKeyboard(language, {
+      settings: users.canAccessSettingsMenu(user.telegramId),
+      admin: users.canAccessAdminPanel(user.telegramId),
+    });
     await context.reply(t(language, "hello", { name: user.firstName }), {
-      reply_markup: keyboard,
+      ...(keyboard ? { reply_markup: keyboard } : {}),
     });
   });
 
@@ -132,9 +148,12 @@ export function createTelegramBot(
       return;
     }
     const language = users.getLanguage(user.telegramId);
-    const keyboard = new InlineKeyboard().text(t(language, "settingsButton"), "settings:open");
+    const keyboard = mainMenuKeyboard(language, {
+      settings: users.canAccessSettingsMenu(user.telegramId),
+      admin: users.canAccessAdminPanel(user.telegramId),
+    });
     await context.editMessageText(t(language, "hello", { name: user.firstName }), {
-      reply_markup: keyboard,
+      ...(keyboard ? { reply_markup: keyboard } : {}),
     });
     await context.answerCallbackQuery();
   });

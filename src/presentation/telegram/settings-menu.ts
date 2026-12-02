@@ -8,6 +8,20 @@ import { isPrivateChat } from "./shared.js";
 
 const pendingTimeZoneInputs = new Map<number, { chatId: number; messageId: number }>();
 
+export function settingsMenuCallbacks(access: {
+  settings: boolean;
+  timezone: boolean;
+  language: boolean;
+  admin: boolean;
+}): string[] {
+  const callbacks: string[] = [];
+  if (access.settings && access.timezone) callbacks.push("settings:timezone");
+  if (access.settings && access.language) callbacks.push("settings:language");
+  if (access.settings && access.admin) callbacks.push("settings:admin");
+  if (access.settings) callbacks.push("menu:home");
+  return callbacks;
+}
+
 export function cancelPendingInput(telegramId: number): boolean {
   return pendingTimeZoneInputs.delete(telegramId) || cancelPendingAdminInput(telegramId);
 }
@@ -53,14 +67,20 @@ export async function showSettingsMenu(
 
   const language = users.getLanguage(context.from.id);
   const keyboard = new InlineKeyboard();
-  if (users.hasPermission(context.from.id, "settings:timezone")) {
+  const menuCallbacks = settingsMenuCallbacks({
+    settings: users.canAccessSettingsMenu(context.from.id),
+    timezone: users.canAccessTimeZoneMenu(context.from.id),
+    language: users.canAccessLanguageMenu(context.from.id),
+    admin: users.canAccessAdminPanel(context.from.id),
+  });
+  if (menuCallbacks.includes("settings:timezone")) {
     keyboard.text(t(language, "timezone"), "settings:timezone");
   }
-  if (users.hasPermission(context.from.id, "settings:language")) {
+  if (menuCallbacks.includes("settings:language")) {
     keyboard.text(t(language, "language"), "settings:language");
   }
-  if (users.canAccessAdminPanel(context.from.id)) {
-    keyboard.row().text(t(language, "admin"), "admin:home");
+  if (menuCallbacks.includes("settings:admin")) {
+    keyboard.row().text(t(language, "admin"), "settings:admin");
   }
   keyboard.row().text(t(language, "home"), "menu:home");
 
@@ -80,7 +100,10 @@ export async function showTimeZoneMenu(
     });
     return;
   }
-  if (!users.hasPermission(context.from.id, "settings:timezone")) {
+  if (
+    !users.canAccessSettingsMenu(context.from.id) ||
+    !users.canAccessTimeZoneMenu(context.from.id)
+  ) {
     await context.answerCallbackQuery({
       text: t(users.getLanguage(context.from.id), "accessDenied"),
       show_alert: true,
@@ -96,13 +119,50 @@ export async function showTimeZoneMenu(
 }
 
 export function registerSettingsMenu(bot: import("grammy").Bot, users: UserService): void {
-  bot.callbackQuery("settings:open", (context) => showSettingsMenu(context, users));
+  bot.callbackQuery("settings:open", async (context) => {
+    if (!context.from || !isPrivateChat(context) || !users.canAccessSettingsMenu(context.from.id)) {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
+        show_alert: true,
+      });
+      return;
+    }
+    await showSettingsMenu(context, users);
+  });
+  bot.callbackQuery("settings:admin", async (context) => {
+    if (!context.from || !isPrivateChat(context) || !users.canAccessAdminPanel(context.from.id)) {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
+        show_alert: true,
+      });
+      return;
+    }
+    const language = users.getLanguage(context.from.id);
+    const keyboard = new InlineKeyboard();
+    if (users.canAccessUserMenu(context.from.id)) {
+      keyboard.text(t(language, "adminUsers"), "admin:users");
+    }
+    if (users.canAccessRoleMenu(context.from.id)) {
+      keyboard.row().text(t(language, "roleMenu"), "admin:roles");
+    }
+    if (users.canAccessPermissionMenu(context.from.id)) {
+      keyboard.text(t(language, "permissionMenu"), "admin:permissions");
+    }
+    if (users.canAccessBotMenu(context.from.id)) {
+      keyboard.row().text(t(language, "botSettings"), "admin:bot");
+    }
+    await context.editMessageText(t(language, "adminHome"), {
+      reply_markup: keyboard.row().text(t(language, "back"), "settings:open"),
+    });
+    await context.answerCallbackQuery();
+  });
   bot.callbackQuery("settings:timezone", (context) => showTimeZoneMenu(context, users));
   bot.callbackQuery("settings:timezone:custom", async (context) => {
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      !users.hasPermission(context.from.id, "settings:timezone")
+      !users.canAccessSettingsMenu(context.from.id) ||
+      !users.canAccessTimeZoneMenu(context.from.id)
     ) {
       await context.answerCallbackQuery({
         text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
@@ -134,7 +194,7 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
     if (context.message.text.startsWith("/")) return next();
 
     const language = users.getLanguage(telegramId);
-    if (!users.hasPermission(telegramId, "settings:timezone")) {
+    if (!users.canAccessSettingsMenu(telegramId) || !users.canAccessTimeZoneMenu(telegramId)) {
       pendingTimeZoneInputs.delete(telegramId);
       await context.reply(t(language, "accessDenied"));
       return;
@@ -163,7 +223,10 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       });
       return;
     }
-    if (!users.hasPermission(context.from.id, "settings:language")) {
+    if (
+      !users.canAccessSettingsMenu(context.from.id) ||
+      !users.canAccessLanguageMenu(context.from.id)
+    ) {
       await context.answerCallbackQuery({
         text: t(users.getLanguage(context.from.id), "accessDenied"),
         show_alert: true,
@@ -185,7 +248,8 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      !users.hasPermission(context.from.id, "settings:language")
+      !users.canAccessSettingsMenu(context.from.id) ||
+      !users.canAccessLanguageMenu(context.from.id)
     ) {
       await context.answerCallbackQuery({
         text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
@@ -206,7 +270,10 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       });
       return;
     }
-    if (!users.hasPermission(context.from.id, "settings:timezone")) {
+    if (
+      !users.canAccessSettingsMenu(context.from.id) ||
+      !users.canAccessTimeZoneMenu(context.from.id)
+    ) {
       await context.answerCallbackQuery({
         text: t(users.getLanguage(context.from.id), "accessDenied"),
         show_alert: true,

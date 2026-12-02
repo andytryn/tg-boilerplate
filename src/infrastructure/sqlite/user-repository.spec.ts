@@ -91,9 +91,13 @@ describe("SqliteUserRepository", () => {
     );
     assert.equal(
       (
-        database.prepare("SELECT COUNT(*) AS count FROM role_permissions").get() as {
-          count: number;
-        }
+        database
+          .prepare(
+            `SELECT COUNT(*) AS count FROM role_permissions
+             JOIN roles ON roles.id = role_permissions.role_id
+             WHERE roles.name <> 'super_admin'`,
+          )
+          .get() as { count: number }
       ).count,
       0,
     );
@@ -195,12 +199,26 @@ describe("SqliteUserRepository", () => {
       .listPermissions()
       .find((item) => item.name === "verification:verify");
     assert.ok(panelPermission && verifyPermission);
+    assert.equal(
+      repository
+        .listRoles()
+        .find((item) => item.name === "super_admin")
+        ?.permissions.includes(permission.name),
+      true,
+    );
     repository.setRolePermissionById(role.id, permission.id, true);
     repository.setRolePermissionById(role.id, panelPermission.id, true);
     repository.setRolePermissionById(role.id, verifyPermission.id, true);
     repository.setUserRole(200, role.id, true);
     repository.addRoleAuditEntry(100, 200, "role_grant", role.name);
     assert.equal(repository.findRoleById(role.id)?.permissions.includes(permission.name), true);
+    assert.equal(
+      repository
+        .listRoles()
+        .find((item) => item.name === "super_admin")
+        ?.permissions.includes(permission.name),
+      true,
+    );
     assert.deepEqual(repository.listUserRoles(200), [usersRole.id, role.id]);
     assert.equal(repository.countRoleAssignments(role.id), 1);
     assert.throws(() => repository.deleteRole(role.id), /remove this role from all users/i);
@@ -230,6 +248,15 @@ describe("SqliteUserRepository", () => {
     repository.updatePermission(permission.id, "content:publish", "Publish content");
     assert.equal(repository.findPermissionById(permission.id)?.name, "content:publish");
     assert.equal(repository.deletePermission(permission.id), true);
+    const futurePermission = repository.createPermission("future:menu", "Open a future menu");
+    assert.equal(
+      repository
+        .listRoles()
+        .find((item) => item.name === "super_admin")
+        ?.permissions.includes(futurePermission.name),
+      true,
+    );
+    assert.equal(repository.deletePermission(futurePermission.id), true);
     assert.equal(repository.deleteRole(role.id), true);
     assert.equal(repository.findRoleById(role.id), null);
     database.close();
@@ -279,7 +306,7 @@ describe("SqliteUserRepository", () => {
       .find((permission) => permission.name === "verification:read");
     const superAdminRole = repository.listRoles().find((role) => role.name === "super_admin");
     assert.ok(panelPermission && superAdminRole);
-    assert.equal(superAdminRole.permissions.length, 13);
+    assert.equal(superAdminRole.permissions.length, 15);
     assert.throws(
       () => repository.setRolePermissionById(superAdminRole.id, panelPermission.id, false),
       /super_admin role permissions cannot be changed/i,
@@ -328,7 +355,7 @@ describe("SqliteUserRepository", () => {
       .find((item) => item.name === "verification:verify");
     assert.ok(superAdminRole && blockPermission && panelPermission && verifyPermission);
     assert.equal(repository.countRoleMembers(superAdminRole.id), 1);
-    assert.equal(repository.listPermissions().length, 13);
+    assert.equal(repository.listPermissions().length, 15);
     assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
     repository.setRolePermissionById(approvalRole.id, blockPermission.id, true);

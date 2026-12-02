@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  adminHomeKeyboard,
   formatAccountDate,
   formatAccountDetailText,
   formatAlignedAccountRows,
@@ -9,6 +10,19 @@ import {
   parseCatalogInput,
   permissionTranslationKey,
 } from "./admin-menu.js";
+
+test("shows only independently authorized Admin Panel sections", () => {
+  const keyboard = adminHomeKeyboard("en", {
+    users: true,
+    roles: false,
+    permissions: false,
+    bot: true,
+  });
+  const buttons = keyboard.inline_keyboard
+    .flat()
+    .map((button) => ("callback_data" in button ? button.callback_data : undefined));
+  assert.deepEqual(buttons, ["admin:users", "admin:bot", "settings:open"]);
+});
 
 test("keeps built-in roles out of manual role assignment", () => {
   assert.equal(isAssignableRoleName("super_admin"), false);

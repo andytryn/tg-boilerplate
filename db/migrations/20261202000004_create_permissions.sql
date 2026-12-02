@@ -23,3 +23,8 @@ INSERT OR IGNORE INTO permissions (name, description) VALUES
   ('admin:permissions', 'Open permission management'),
   ('bot:restart', 'Restart the bot process'),
   ('bot:shutdown', 'Shut down the bot process');
+
+-- migration: 004-seed-bot-settings-menu-permission
+INSERT OR IGNORE INTO permissions (name, description) VALUES
+  ('admin:bot', 'Open bot controls'),
+  ('settings:panel', 'Open the Settings menu');
