@@ -37,6 +37,7 @@ export class UserService {
         PERMISSIONS.VERIFICATION_REJECT,
         PERMISSIONS.USERS_BLOCK,
       ])
+      .filter((user) => this.hasPermission(user.telegramId, PERMISSIONS.VERIFICATION_READ))
       .map((user) => user.telegramId);
   }
 

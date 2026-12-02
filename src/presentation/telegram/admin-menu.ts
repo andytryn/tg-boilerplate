@@ -385,9 +385,13 @@ async function showUserDetail(
   }
   const keyboard = new InlineKeyboard();
   if (status === "pending") {
-    const row = keyboard
-      .text(t(language, "verify"), `admin:action:verify:${telegramId}:${status}:${page}`)
-      .text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`);
+    const row = keyboard;
+    if (users.hasPermission(context.from.id, "verification:verify")) {
+      row.text(t(language, "verify"), `admin:action:verify:${telegramId}:${status}:${page}`);
+    }
+    if (users.hasPermission(context.from.id, "verification:reject")) {
+      row.text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`);
+    }
     if (users.hasPermission(context.from.id, "users:block")) {
       row.text(t(language, "blockPending"), `admin:action:block:${telegramId}:${status}:${page}`);
     }
