@@ -7,7 +7,7 @@ This is a generic private-chat Telegram bot boilerplate. Keep the foundational a
 - `src/domain`: framework-independent account, status, permission, and audit types.
 - `src/application`: registration, authorization, moderation, role, and settings use cases. Enforce invariants here, not only in callback handlers.
 - `src/application/ports`: persistence contracts consumed by application services.
-- `src/infrastructure/sqlite`: SQLite connection, repository, and initial schema.
+- `src/infrastructure/sqlite`: SQLite connection, repository, and migration runner.
 - `src/infrastructure/logging`: timestamped TTY-pretty CLI logger. Use `logger`; do not use `console.*`, log secrets, or log message bodies.
 - `src/infrastructure/scheduler`: process-local recurring jobs for watcher and background-task use cases. Jobs receive an abort signal, do not overlap themselves, and should be idempotent.
 - `src/presentation/telegram`: grammY command handlers, InlineKeyboard screens, callback navigation, and private-chat checks.
@@ -57,9 +57,13 @@ Use multiple `Scheduler` instances only to separate job groups when they need in
 
 Scheduler instances are process-local and in-memory. Multiple bot replicas each run all their configured scheduler instances and jobs, so multiple instances do not provide distributed coordination. Use a shared queue/lock or external scheduler when jobs need single-execution guarantees across replicas or must survive process restarts.
 
-## Initial database
+## Database migrations
 
-`db/migrations/20261202000000_initial_schema.sql` is the single, sectioned SQL schema for migration bookkeeping, accounts and verification requests, roles/permissions, per-user settings, audit tables, indexes, and seeded role/permission data. Existing databases receive the compatible `delete_request` audit action during startup through `src/infrastructure/sqlite/schema-compatibility.ts`; existing audit entries are preserved.
+Keep one SQL file per database table in `db/migrations/`. The filename is a zero-padded ordering prefix plus the table name, for example `002_users.sql`; give every new table its own new SQL file. This includes `schema_migrations`, which stores applied migration IDs.
+
+Each file owns exactly one table: its `CREATE TABLE`, indexes, table-specific seed data, and every subsequent `ALTER TABLE` or other schema/data migration affecting that table belong in that same file. Do not put changes to another table in the file. For cross-table setup such as role-permission seeds, place the seed in the file for the table receiving those rows. Maintain file order for foreign-key and seed dependencies.
+
+Split each file into uniquely named sections using `-- migration: <id>` headers. The runner records `<filename-without-extension>:<id>` in `schema_migrations` in the same transaction as the SQL, and skips sections already applied. Once a section has been applied, do not edit or remove it; append a new uniquely named section to that table's file for a follow-up change, so existing databases receive it exactly once. New tables get a new file; changes to an existing table do not create another migration file. Use additive, data-preserving changes where possible, and include any required backfill in the owning table's section.
 
 ## Running and checks
 

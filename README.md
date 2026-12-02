@@ -1,6 +1,6 @@
 # Telegram Bot Boilerplate
 
-A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and a single initial SQL schema. No product-specific integrations are included.
+A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and maintainable table-scoped SQL migrations. No product-specific integrations are included.
 
 ## Requirements and setup
 
@@ -22,7 +22,7 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
-The initial schema is defined in the single, sectioned SQL file at `db/migrations/20261202000000_initial_schema.sql`. Runtime database files are local and ignored by Git. Existing databases are upgraded automatically by `src/infrastructure/sqlite/schema-compatibility.ts` to support delete-request audit entries while preserving existing audit history.
+Database migrations live in `db/migrations/`, with exactly one SQL file per table. A new table gets a new file. Any later `ALTER TABLE`, index, seed, or data change for an existing table must be appended to that table's file as a uniquely named `-- migration: <id>` section; do not make another SQL file for an existing table's changes. Never edit or remove an applied section. The runner records each file/section ID in `schema_migrations` and applies it once transactionally, so existing databases are upgraded without losing data. Runtime database files are local and ignored by Git.
 
 ## Background jobs (scheduler / watcher)
 
@@ -120,8 +120,17 @@ Use `logger` from `src/infrastructure/logging/logger.ts` (`trace`, `debug`, `inf
 ```text
 tg-boilerplate/
 ├── db/
-│   └── migrations/
-│       └── 20261202000000_initial_schema.sql  # Initial SQLite schema
+│   └── migrations/                            # One SQL file per database table
+│       ├── 001_schema_migrations.sql
+│       ├── 002_users.sql
+│       ├── 003_verification_requests.sql
+│       ├── 004_roles.sql
+│       ├── 005_permissions.sql
+│       ├── 006_user_roles.sql
+│       ├── 007_role_permissions.sql
+│       ├── 008_user_settings.sql
+│       ├── 009_audit_logs.sql
+│       └── 010_role_audit_logs.sql
 ├── src/
 │   ├── application/
 │   │   ├── ports/
@@ -140,8 +149,8 @@ tg-boilerplate/
 │   │   │   ├── scheduler.ts                    # Process-local recurring job runner
 │   │   │   └── scheduler.spec.ts
 │   │   └── sqlite/
-│   │       ├── database.ts                     # SQLite connection and initial schema setup
-│   │       ├── schema-compatibility.ts         # Safe audit schema upgrade for existing databases
+│   │       ├── database.ts                     # SQLite connection and migration startup
+│   │       ├── migration-runner.ts             # Applies per-table migration sections once
 │   │       ├── user-repository.ts              # SQLite persistence adapter
 │   │       └── user-repository.spec.ts
 │   ├── presentation/

@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { describe, it } from "node:test";
 import { resolve } from "node:path";
-import { ensureDeleteRequestAuditAction } from "./schema-compatibility.js";
+import { applyMigrationFile, applyMigrations } from "./migration-runner.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 describe("SqliteUserRepository", () => {
-  it("upgrades an existing audit schema while preserving its entries", () => {
+  it("upgrades a legacy database through the audit table's own migration file", () => {
     const database = new Database(":memory:");
     database.pragma("foreign_keys = ON");
     database.exec(`
@@ -29,13 +28,22 @@ describe("SqliteUserRepository", () => {
       VALUES (100, 200, 'verify');
     `);
 
-    ensureDeleteRequestAuditAction(database);
+    database.exec(`
+      CREATE TABLE schema_migrations (
+        version TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+      INSERT INTO schema_migrations (version) VALUES
+        ('009_audit_logs:001-create-table'),
+        ('009_audit_logs:002-index-target-created');
+    `);
+    applyMigrationFile(database, resolve("db/migrations/009_audit_logs.sql"));
+
     database
       .prepare(
         "INSERT INTO audit_logs (actor_telegram_id, target_telegram_id, action) VALUES (?, ?, ?)",
       )
       .run(100, 200, "delete_request");
-
     assert.deepEqual(database.prepare("SELECT action FROM audit_logs ORDER BY id").all(), [
       { action: "verify" },
       { action: "delete_request" },
@@ -46,13 +54,19 @@ describe("SqliteUserRepository", () => {
   it("applies the initial schema and persists registration, permissions, settings, and audit", () => {
     const database = new Database(":memory:");
     database.pragma("foreign_keys = ON");
-    const schema = readFileSync(resolve("db/migrations/20261202000000_initial_schema.sql"), "utf8")
-      .split("-- migrate:down")[0]
-      .replace(/^-- migrate:up\\s*/, "");
-    database.exec(schema);
-    database
-      .prepare("INSERT INTO schema_migrations (version) VALUES (?)")
-      .run("test-initial-schema");
+    applyMigrations(database, resolve("db/migrations"));
+    const appliedMigrations = (
+      database.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get() as { count: number }
+    ).count;
+    applyMigrations(database, resolve("db/migrations"));
+    assert.equal(
+      (
+        database.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get() as {
+          count: number;
+        }
+      ).count,
+      appliedMigrations,
+    );
     const repository = new SqliteUserRepository(database);
 
     const admin = repository.bootstrapSuperAdmin({
