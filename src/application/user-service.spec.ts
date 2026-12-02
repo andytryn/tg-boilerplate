@@ -153,6 +153,14 @@ class MemoryUserRepository implements UserRepository {
       .slice(offset, offset + limit);
   }
 
+  hasPendingVerificationRequest(telegramId: number): boolean {
+    return this.pendingRequests.has(telegramId);
+  }
+
+  deletePendingVerificationRequest(telegramId: number): boolean {
+    return this.pendingRequests.delete(telegramId);
+  }
+
   countPendingRequests(): number {
     return this.pendingRequests.size;
   }
@@ -168,7 +176,15 @@ class MemoryUserRepository implements UserRepository {
   addAuditEntry(
     _actorTelegramId: number,
     targetTelegramId: number,
-    action: "verify" | "reject" | "unverify" | "block" | "unblock" | "role_grant" | "role_revoke",
+    action:
+      | "verify"
+      | "reject"
+      | "unverify"
+      | "block"
+      | "unblock"
+      | "delete_request"
+      | "role_grant"
+      | "role_revoke",
   ): void {
     this.audit.push(`${action}:${targetTelegramId}`);
   }
@@ -227,6 +243,25 @@ describe("UserService", () => {
     service.moderate(100, 200, "reject");
     assert.equal(service.findByTelegramId(200)?.status, "rejected");
     assert.equal(register(service, 200, "Member again").status, "pending");
+    assert.equal(service.countPendingRequests(100), 1);
+  });
+
+  it("deletes only a pending verification request and allows the user to reapply", () => {
+    const repository = new MemoryUserRepository();
+    const service = new UserService(repository, 100);
+    register(service, 100, "Administrator");
+    register(service, 200, "Member");
+
+    const result = service.moderate(100, 200, "delete_request");
+    assert.equal(result?.status, "pending");
+    assert.equal(service.findByTelegramId(200)?.status, "pending");
+    assert.equal(service.hasPendingVerificationRequest(200), false);
+    assert.equal(service.countPendingRequests(100), 0);
+    assert.deepEqual(repository.audit, ["delete_request:200"]);
+
+    register(service, 200, "Member again");
+    assert.equal(service.findByTelegramId(200)?.status, "pending");
+    assert.equal(service.hasPendingVerificationRequest(200), true);
     assert.equal(service.countPendingRequests(100), 1);
   });
 

@@ -34,6 +34,7 @@ export interface UserRepository {
     lastName: string | null;
   }): User;
   setStatus(telegramId: number, status: UserStatus): User | null;
+  hasPendingVerificationRequest(telegramId: number): boolean;
   deletePendingVerificationRequest(telegramId: number): boolean;
   listUsers(status: UserStatus, offset: number, limit: number): User[];
   countUsers(status: UserStatus): number;

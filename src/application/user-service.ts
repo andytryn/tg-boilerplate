@@ -30,6 +30,10 @@ export class UserService {
     return this.repository.findByTelegramId(telegramId);
   }
 
+  hasPendingVerificationRequest(telegramId: number): boolean {
+    return this.repository.hasPendingVerificationRequest(telegramId);
+  }
+
   listVerificationReviewers(): number[] {
     return this.repository
       .listUsersWithPermissions([

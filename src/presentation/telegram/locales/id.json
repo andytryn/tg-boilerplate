@@ -73,7 +73,7 @@
   "timeZoneText": "🕒 Zona Waktu\n\nZona saat ini: {zone}\nPilih zona waktu untuk format tanggal dan waktu.",
   "permissionRead": "Lihat permintaan dan Panel Admin",
   "permissionVerify": "Setujui atau cabut persetujuan akun",
-  "permissionReject": "Tolak permintaan persetujuan akun",
+  "permissionReject": "Tolak atau hapus permintaan verifikasi",
   "permissionBlock": "Blokir akun pengguna",
   "permissionRoles": "Kelola peran moderator",
   "roleSuperAdmin": "Akses penuh untuk mengelola akun dan mengendalikan bot",
@@ -87,6 +87,8 @@
   "actionUnverifyDone": "Persetujuan akun {id} telah dicabut.",
   "actionBlockDone": "Akun {id} diblokir.",
   "actionUnblockDone": "Blokir akun {id} dicabut; status kembali menunggu.",
+  "actionDeleteRequestDone": "Permintaan verifikasi akun {id} dihapus. Akunnya tetap menunggu dan dapat mengajukan ulang dengan /start.",
+  "deleteRequest": "🗑️ Hapus permintaan",
   "userMissing": "Pengguna tidak ditemukan.",
   "moderatorGranted": "Peran moderator diberikan kepada akun {id}.",
   "moderatorRevoked": "Peran moderator akun {id} dicabut.",
@@ -120,6 +122,6 @@
   "statusBlockedMessage": "🚫 Akun Dinonaktifkan\n\nAkses bot untuk akun ini telah dinonaktifkan oleh admin.",
   "statusVerifiedMessage": "✅ Akun Anda aktif.",
   "roleApprovalLabel": "➕ Jadikan moderator",
-  "blockPending": "🚫 Blokir akun",
+  "blockPending": "🚫 Blokir",
   "revokeModeratorLabel": "➖ Cabut peran moderator"
 }

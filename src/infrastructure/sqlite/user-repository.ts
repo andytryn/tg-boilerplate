@@ -137,6 +137,14 @@ export class SqliteUserRepository implements UserRepository {
     return row.count;
   }
 
+  hasPendingVerificationRequest(telegramId: number): boolean {
+    return Boolean(
+      this.database
+        .prepare("SELECT 1 FROM verification_requests WHERE telegram_id = ? AND status = 'pending'")
+        .get(telegramId),
+    );
+  }
+
   deletePendingVerificationRequest(telegramId: number): boolean {
     const result = this.database
       .prepare("DELETE FROM verification_requests WHERE telegram_id = ? AND status = 'pending'")
@@ -248,15 +256,8 @@ export class SqliteUserRepository implements UserRepository {
         }
         if (existing.status === "pending") {
           this.database
-            .prepare(
-              `INSERT INTO verification_requests (telegram_id, status)
-               SELECT ?, 'pending'
-               WHERE NOT EXISTS (
-                 SELECT 1 FROM verification_requests
-                 WHERE telegram_id = ? AND status = 'pending'
-               )`,
-            )
-            .run(input.telegramId, input.telegramId);
+            .prepare("INSERT OR IGNORE INTO verification_requests (telegram_id) VALUES (?)")
+            .run(input.telegramId);
         }
       }
     });

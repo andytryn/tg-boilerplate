@@ -12,7 +12,12 @@ describe("SqliteUserRepository", () => {
     const schema = readFileSync(resolve("db/migrations/20261202000000_initial_schema.sql"), "utf8")
       .split("-- migrate:down")[0]
       .replace(/^-- migrate:up\\s*/, "");
-    database.exec(schema);
+    const legacySchema = schema.replace(
+      "'unblock', 'role_grant', 'role_revoke'",
+      "'unblock', 'delete_request', 'role_grant', 'role_revoke'",
+    );
+    assert.notEqual(legacySchema, schema);
+    database.exec(legacySchema);
     database
       .prepare("INSERT INTO schema_migrations (version) VALUES (?)")
       .run("test-initial-schema");
@@ -41,6 +46,18 @@ describe("SqliteUserRepository", () => {
     );
     assert.equal(repository.countPendingRequests(), 1);
     assert.equal(repository.listPendingRequests(0, 5)[0]?.telegramId, 200);
+    assert.equal(repository.hasPendingVerificationRequest(200), true);
+    assert.equal(repository.deletePendingVerificationRequest(200), true);
+    assert.equal(repository.findByTelegramId(200)?.status, "pending");
+    assert.equal(repository.countPendingRequests(), 0);
+    repository.register({
+      telegramId: 200,
+      username: "member",
+      firstName: "Member",
+      lastName: "Account",
+    });
+    assert.equal(repository.hasPendingVerificationRequest(200), true);
+    assert.equal(repository.countPendingRequests(), 1);
 
     repository.setTimeZone(200, "Europe/London");
     assert.equal(repository.getTimeZone(200), "Europe/London");
@@ -70,6 +87,31 @@ describe("SqliteUserRepository", () => {
     assert.equal(repository.hasPermission(200, "verification:verify"), true);
     repository.addAuditEntry(100, 200, "role_grant");
     repository.addAuditEntry(100, 200, "verify");
+    const auditMigration = readFileSync(
+      resolve("db/migrations/20261203000000_allow_delete_request_audit.sql"),
+      "utf8",
+    )
+      .split("-- migrate:down")[0]
+      ?.replace(/^-- migrate:up\\s*/, "");
+    if (!auditMigration) throw new Error("Audit migration is missing.");
+    database.exec(auditMigration);
+    repository.addAuditEntry(100, 200, "delete_request");
+    assert.equal(
+      (
+        database
+          .prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'verify'")
+          .get() as { count: number }
+      ).count,
+      1,
+    );
+    assert.equal(
+      (
+        database
+          .prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'delete_request'")
+          .get() as { count: number }
+      ).count,
+      1,
+    );
     repository.setModerator(200, false);
     assert.equal(repository.hasPermission(200, "verification:verify"), false);
     repository.setModerator(200, true);
@@ -94,7 +136,7 @@ describe("SqliteUserRepository", () => {
     assert.equal(
       (database.prepare("SELECT COUNT(*) AS count FROM audit_logs").get() as { count: number })
         .count,
-      1,
+      2,
     );
     database.close();
   });

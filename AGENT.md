@@ -3,7 +3,7 @@
 - Keep this repository a minimal, generic Telegram bot boilerplate.
 - Use TypeScript, pnpm, grammY, and SQLite. Keep changes within this repository.
 - Preserve the domain/application/infrastructure/presentation boundaries.
-- Keep database schema changes in the single initial migration until an explicit requirement calls for upgrade migrations.
+- Keep new database schema changes in the initial migration unless an explicit requirement calls for an upgrade migration; upgrade migrations are applied in filename order.
 - User-facing text must support Indonesian and English. Store translations in `src/presentation/telegram/locales/id.json` and `en.json`, with matching keys; keep `i18n.ts` as the typed lookup layer.
 - Only register `/start` and `/cancel` as bot commands. Admin and settings capabilities must be reached through authorized inline menus, not additional slash commands.
 - `/cancel` must clear only an operation that is actually awaiting user input. Register any conversational input state explicitly and ensure it is scoped to the Telegram user.

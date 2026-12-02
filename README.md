@@ -1,6 +1,6 @@
 # Telegram Bot Boilerplate
 
-A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and a single initial SQL migration. No product-specific integrations are included.
+A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and versioned SQL migrations. No product-specific integrations are included.
 
 ## Requirements and setup
 
@@ -22,7 +22,7 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
-The initial schema is initialized from the single SQL file in `db/migrations` at startup. Runtime database files are local and ignored by Git.
+The initial schema and any numbered SQL upgrade migrations in `db/migrations` are applied at startup. Runtime database files are local and ignored by Git.
 
 ## Background jobs (scheduler / watcher)
 
@@ -89,7 +89,7 @@ Settings, user moderation, role management, and process controls are accessed th
 
 ## Built-in account and admin flow
 
-- `/start` registers new users with `pending` status or refreshes their profile. A rejected user who starts again creates a new pending verification request. A blocked user remains blocked. New and reopened verification requests notify verified reviewers by private message; inline Verify, Reject, and Block buttons are shown only when the recipient has the corresponding permission.
+- `/start` registers new users with `pending` status or refreshes their profile. A rejected user who starts again creates a new pending verification request. A blocked user remains blocked. New and reopened verification requests notify verified reviewers by private message; inline Verify, Reject, Block, and Delete request buttons are shown only when the recipient has the corresponding permission. Delete request removes only the pending request, keeps the account pending, and allows the user to reapply with `/start`.
 - Only the exact account configured in `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with the `super_admin` role. Other users never receive admin privileges implicitly.
 - The verified user opens **Settings** from the `/start` inline keyboard. Settings include per-user time-zone and language choices; the time zone defaults to `Asia/Jakarta`. The time-zone menu offers common zones and a custom IANA time-zone input.
 - Authorized administrators can open **Admin Panel** from Settings. Account categories are grouped under **Users** with paginated lists and account details. The super administrator also has **Roles** and **Permissions** menus. Role details show permission state; permissions list their assigned roles. Moderation and role changes are audited.

@@ -73,7 +73,7 @@
   "timeZoneText": "🕒 Time Zone\n\nCurrent zone: {zone}\nChoose the time zone used for date and time formatting.",
   "permissionRead": "View requests and Admin Panel",
   "permissionVerify": "Approve or revoke account verification",
-  "permissionReject": "Reject account verification requests",
+  "permissionReject": "Reject or delete verification requests",
   "permissionBlock": "Block user accounts",
   "permissionRoles": "Manage moderator roles",
   "roleSuperAdmin": "Full access to account administration and bot controls",
@@ -87,6 +87,8 @@
   "actionUnverifyDone": "Verification for account {id} was revoked.",
   "actionBlockDone": "Account {id} was blocked.",
   "actionUnblockDone": "Account {id} was unblocked and returned to pending.",
+  "actionDeleteRequestDone": "The verification request for account {id} was deleted. The account remains pending and can apply again with /start.",
+  "deleteRequest": "🗑️ Delete request",
   "userMissing": "User not found.",
   "moderatorGranted": "Moderator role granted to account {id}.",
   "moderatorRevoked": "Moderator role revoked from account {id}.",
@@ -120,6 +122,6 @@
   "statusBlockedMessage": "🚫 Account Disabled\n\nBot access for this account has been disabled by an administrator.",
   "statusVerifiedMessage": "✅ Your account is active.",
   "roleApprovalLabel": "➕ Make moderator",
-  "blockPending": "🚫 Block account",
+  "blockPending": "🚫 Block",
   "revokeModeratorLabel": "➖ Revoke moderator role"
 }

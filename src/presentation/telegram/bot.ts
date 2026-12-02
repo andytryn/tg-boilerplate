@@ -59,6 +59,8 @@ export function createTelegramBot(
     if (!context.from) return;
     cancelPendingInput(context.from.id);
     const existingUser = users.findByTelegramId(context.from.id);
+    const hadPendingVerificationRequest =
+      existingUser?.status === "pending" && users.hasPendingVerificationRequest(context.from.id);
     let user: User;
     try {
       user = users.register({
@@ -78,7 +80,9 @@ export function createTelegramBot(
     });
     if (
       user.status === "pending" &&
-      (existingUser === null || existingUser.status === "rejected")
+      (existingUser === null ||
+        existingUser.status === "rejected" ||
+        !hadPendingVerificationRequest)
     ) {
       await notifyVerificationReviewers(context, users, user);
     }

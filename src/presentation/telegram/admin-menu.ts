@@ -392,8 +392,15 @@ async function showUserDetail(
     if (users.hasPermission(context.from.id, "verification:reject")) {
       row.text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`);
     }
+    row.row();
     if (users.hasPermission(context.from.id, "users:block")) {
       row.text(t(language, "blockPending"), `admin:action:block:${telegramId}:${status}:${page}`);
+    }
+    if (users.hasPermission(context.from.id, "verification:reject")) {
+      row.text(
+        t(language, "deleteRequest"),
+        `admin:action:delete_request:${telegramId}:${status}:${page}`,
+      );
     }
     row.row();
   }
@@ -584,7 +591,7 @@ export function registerAdminMenu(
     },
   );
   bot.callbackQuery(
-    /^admin:action:(verify|reject|unverify|block|unblock):(\d+):(pending|verified|rejected|blocked):(\d+)$/,
+    /^admin:action:(verify|reject|unverify|block|unblock|delete_request):(\d+):(pending|verified|rejected|blocked):(\d+)$/,
     async (context) => {
       if (!context.from || !requireAdmin(context, users)) {
         await context.answerCallbackQuery({
@@ -605,16 +612,23 @@ export function registerAdminMenu(
           unverify: "verification:verify",
           block: "users:block",
           unblock: "users:block",
+          delete_request: "verification:reject",
         } as const;
         users.requirePermission(context.from.id, permissionByAction[action]);
         const currentUser = users.findByTelegramId(telegramId);
-        if (!currentUser || currentUser.status !== requestedStatus) {
+        if (
+          !currentUser ||
+          currentUser.status !== requestedStatus ||
+          (action === "delete_request" && !users.hasPendingVerificationRequest(telegramId))
+        ) {
           throw new Error("User state changed; reopen the account details.");
         }
         const updatedUser = users.moderate(context.from.id, telegramId, action);
         if (!updatedUser) throw new Error(t(language, "userMissing"));
-        await notifyUser(context, telegramId, action, users.getLanguage(telegramId));
-        if (action === "verify" || action === "reject") {
+        if (action !== "delete_request") {
+          await notifyUser(context, telegramId, action, users.getLanguage(telegramId));
+        }
+        if (action === "verify" || action === "reject" || action === "delete_request") {
           await showPending(context, users, page, false);
         } else {
           await showUserDetail(context, users, telegramId, updatedUser.status, page, false);
@@ -625,6 +639,7 @@ export function registerAdminMenu(
           unverify: t(language, "actionUnverifyDone", { id: telegramId }),
           block: t(language, "actionBlockDone", { id: telegramId }),
           unblock: t(language, "actionUnblockDone", { id: telegramId }),
+          delete_request: t(language, "actionDeleteRequestDone", { id: telegramId }),
         }[action];
         await context.answerCallbackQuery({ text: resultMessage });
       } catch {

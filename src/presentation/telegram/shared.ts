@@ -54,14 +54,26 @@ export async function notifyVerificationReviewers(
     reviewers.map(async (reviewerId) => {
       const language = users.getLanguage(reviewerId);
       const keyboard = new InlineKeyboard();
-      if (users.hasPermission(reviewerId, PERMISSIONS.VERIFICATION_VERIFY)) {
+      const canVerify = users.hasPermission(reviewerId, PERMISSIONS.VERIFICATION_VERIFY);
+      const canReject = users.hasPermission(reviewerId, PERMISSIONS.VERIFICATION_REJECT);
+      if (canVerify) {
         keyboard.text(t(language, "verify"), `admin:action:verify:${user.telegramId}:pending:0`);
       }
-      if (users.hasPermission(reviewerId, PERMISSIONS.VERIFICATION_REJECT)) {
+      if (canReject) {
         keyboard.text(t(language, "reject"), `admin:action:reject:${user.telegramId}:pending:0`);
       }
+      if (canVerify || canReject) keyboard.row();
       if (users.hasPermission(reviewerId, PERMISSIONS.USERS_BLOCK)) {
-        keyboard.text(t(language, "block"), `admin:action:block:${user.telegramId}:pending:0`);
+        keyboard.text(
+          t(language, "blockPending"),
+          `admin:action:block:${user.telegramId}:pending:0`,
+        );
+      }
+      if (users.hasPermission(reviewerId, PERMISSIONS.VERIFICATION_REJECT)) {
+        keyboard.text(
+          t(language, "deleteRequest"),
+          `admin:action:delete_request:${user.telegramId}:pending:0`,
+        );
       }
       if (keyboard.inline_keyboard.length === 0) return;
 
@@ -88,13 +100,15 @@ export async function notifyVerificationReviewers(
   );
 }
 
+type UserNotificationAction = Exclude<AuditAction, "delete_request">;
+
 export async function notifyUser(
   context: Context,
   telegramId: number,
-  action: AuditAction,
+  action: UserNotificationAction,
   language: Language = "id",
 ): Promise<void> {
-  const message: Record<AuditAction, string> = {
+  const message: Record<UserNotificationAction, string> = {
     verify: t(language, "notificationVerify"),
     reject: t(language, "notificationReject"),
     unverify: t(language, "notificationUnverify"),
