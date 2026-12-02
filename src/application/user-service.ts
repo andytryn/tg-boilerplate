@@ -30,6 +30,16 @@ export class UserService {
     return this.repository.findByTelegramId(telegramId);
   }
 
+  listVerificationReviewers(): number[] {
+    return this.repository
+      .listUsersWithPermissions([
+        PERMISSIONS.VERIFICATION_VERIFY,
+        PERMISSIONS.VERIFICATION_REJECT,
+        PERMISSIONS.USERS_BLOCK,
+      ])
+      .map((user) => user.telegramId);
+  }
+
   isSuperAdmin(telegramId: number): boolean {
     return telegramId === this.superAdminTelegramId;
   }
@@ -188,9 +198,6 @@ export class UserService {
       unverify: "verified",
       unblock: "blocked",
     } as const;
-    if (action === "block" && target.status === "pending") {
-      throw new Error("Cannot block an account with a pending request.");
-    }
     if (action !== "block" && action !== "unblock" && target.status !== expectedStatus[action]) {
       throw new Error(`Cannot ${action} a user with status ${target.status}.`);
     }

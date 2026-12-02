@@ -45,6 +45,25 @@ export class SqliteUserRepository implements UserRepository {
     return toUser(row);
   }
 
+  listUsersWithPermissions(permissions: Permission[]): User[] {
+    if (permissions.length === 0) return [];
+    const placeholders = permissions.map(() => "?").join(", ");
+    const rows = this.database
+      .prepare(
+        `SELECT DISTINCT users.* FROM users
+         JOIN user_roles USING (telegram_id)
+         JOIN role_permissions USING (role_id)
+         JOIN permissions ON permissions.id = role_permissions.permission_id
+         WHERE users.status = 'verified' AND permissions.name IN (${placeholders})
+         ORDER BY users.telegram_id`,
+      )
+      .all(...permissions) as UserRow[];
+    return rows.flatMap((row) => {
+      const user = toUser(row);
+      return user ? [user] : [];
+    });
+  }
+
   hasPermission(telegramId: number, permission: string): boolean {
     const row = this.database
       .prepare(

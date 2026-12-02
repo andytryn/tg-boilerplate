@@ -35,6 +35,10 @@ describe("SqliteUserRepository", () => {
     assert.equal(member.status, "pending");
     assert.equal(repository.hasPermission(100, "verification:read"), true);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
+    assert.deepEqual(
+      repository.listUsersWithPermissions(["verification:verify", "verification:reject"]),
+      [admin],
+    );
     assert.equal(repository.countPendingRequests(), 1);
     assert.equal(repository.listPendingRequests(0, 5)[0]?.telegramId, 200);
 

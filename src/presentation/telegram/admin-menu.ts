@@ -385,10 +385,13 @@ async function showUserDetail(
   }
   const keyboard = new InlineKeyboard();
   if (status === "pending") {
-    keyboard
+    const row = keyboard
       .text(t(language, "verify"), `admin:action:verify:${telegramId}:${status}:${page}`)
-      .text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`)
-      .row();
+      .text(t(language, "reject"), `admin:action:reject:${telegramId}:${status}:${page}`);
+    if (users.hasPermission(context.from.id, "users:block")) {
+      row.text(t(language, "blockPending"), `admin:action:block:${telegramId}:${status}:${page}`);
+    }
+    row.row();
   }
   if (status === "verified") {
     keyboard
@@ -592,6 +595,14 @@ export function registerAdminMenu(
       const page = Number(context.match[4]);
       const language = users.getLanguage(context.from.id);
       try {
+        const permissionByAction = {
+          verify: "verification:verify",
+          reject: "verification:reject",
+          unverify: "verification:verify",
+          block: "users:block",
+          unblock: "users:block",
+        } as const;
+        users.requirePermission(context.from.id, permissionByAction[action]);
         const currentUser = users.findByTelegramId(telegramId);
         if (!currentUser || currentUser.status !== requestedStatus) {
           throw new Error("User state changed; reopen the account details.");

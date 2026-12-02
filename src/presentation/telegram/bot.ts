@@ -4,7 +4,7 @@ import type { User } from "../../domain/user.js";
 import { t } from "./i18n.js";
 import { logger } from "../../infrastructure/logging/logger.js";
 import { registerAdminMenu } from "./admin-menu.js";
-import { isPrivateChat, statusMessage } from "./shared.js";
+import { isPrivateChat, notifyVerificationReviewers, statusMessage } from "./shared.js";
 import { cancelPendingInput, registerSettingsMenu } from "./settings-menu.js";
 
 export function createTelegramBot(
@@ -58,6 +58,7 @@ export function createTelegramBot(
   bot.command("start", async (context) => {
     if (!context.from) return;
     cancelPendingInput(context.from.id);
+    const existingUser = users.findByTelegramId(context.from.id);
     let user: User;
     try {
       user = users.register({
@@ -75,6 +76,12 @@ export function createTelegramBot(
       telegramId: user.telegramId,
       status: user.status,
     });
+    if (
+      user.status === "pending" &&
+      (existingUser === null || existingUser.status === "rejected")
+    ) {
+      await notifyVerificationReviewers(context, users, user);
+    }
     const language = users.getLanguage(user.telegramId);
     if (user.status === "blocked") {
       await context.reply(statusMessage(user.status, language));

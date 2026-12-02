@@ -11,6 +11,7 @@ import type {
 
 export interface UserRepository {
   findByTelegramId(telegramId: number): User | null;
+  listUsersWithPermissions(permissions: Permission[]): User[];
   hasPermission(telegramId: number, permission: Permission): boolean;
   isModerator(telegramId: number): boolean;
   setModerator(telegramId: number, enabled: boolean): void;

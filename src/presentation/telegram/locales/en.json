@@ -105,6 +105,8 @@
   "customTimeZone": "✍️ Other time zone",
   "timeZoneInputPrompt": "Send an IANA time zone (for example, Europe/London). Use /cancel to cancel.",
   "timeZoneInputInvalid": "Invalid time zone. Send a valid IANA time zone or /cancel to cancel.",
+  "newVerificationRequest": "🔔 New Verification Request\n\n👤 Name: {name}\n🔗 Username: {username}\n🆔 ID: {id}\n\nChoose an action to review this request.",
+  "usernameUnavailable": "Not set",
   "notificationVerify": "✅ Your account has been approved. Send /start to open the bot menu.",
   "notificationReject": "❌ Your account request was not approved. Contact an administrator if you need more information.",
   "notificationUnverify": "⏳ Your account verification has been revoked and access suspended.",
@@ -117,5 +119,6 @@
   "statusBlockedMessage": "🚫 Account Disabled\n\nBot access for this account has been disabled by an administrator.",
   "statusVerifiedMessage": "✅ Your account is active.",
   "roleApprovalLabel": "➕ Make moderator",
+  "blockPending": "🚫 Block account",
   "revokeModeratorLabel": "➖ Revoke moderator role"
 }

@@ -31,6 +31,14 @@ class MemoryUserRepository implements UserRepository {
     return this.users.get(telegramId) ?? null;
   }
 
+  listUsersWithPermissions(requiredPermissions: Permission[]): User[] {
+    return [...this.users.values()].filter(
+      (user) =>
+        user.status === "verified" &&
+        requiredPermissions.some((permission) => this.hasPermission(user.telegramId, permission)),
+    );
+  }
+
   hasPermission(telegramId: number, permission: Permission): boolean {
     return this.permissions.get(telegramId)?.has(permission) ?? false;
   }
@@ -241,17 +249,39 @@ describe("UserService", () => {
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), false);
   });
 
-  it("blocks only previously verified/rejected users and returns unblocked users to pending", () => {
+  it("blocks pending requests and returns unblocked accounts to pending", () => {
     const repository = new MemoryUserRepository();
     const service = new UserService(repository, 100);
     register(service, 100, "Administrator");
     register(service, 200, "Member");
-    assert.throws(() => service.moderate(100, 200, "block"), /pending request/i);
-    service.moderate(100, 200, "verify");
+
     assert.equal(service.moderate(100, 200, "block")?.status, "blocked");
-    assert.equal(service.moderate(100, 200, "unblock")?.status, "pending");
+    assert.equal(service.countPendingRequests(100), 0);
+    assert.equal(register(service, 200, "Still blocked").status, "blocked");
+
+    register(service, 300, "Verified member");
+    service.moderate(100, 300, "verify");
+    assert.equal(service.moderate(100, 300, "block")?.status, "blocked");
+    assert.equal(service.moderate(100, 300, "unblock")?.status, "pending");
     assert.equal(service.countPendingRequests(100), 1);
-    assert.equal(register(service, 200, "Still pending").status, "pending");
+    assert.equal(register(service, 300, "Pending again").status, "pending");
+  });
+
+  it("lists only verified users who can read verification requests", () => {
+    const service = new UserService(new MemoryUserRepository(), 100);
+    register(service, 100, "Administrator");
+    register(service, 200, "Moderator");
+    register(service, 300, "Pending user");
+    service.moderate(100, 200, "verify");
+    service.setModerator(100, 200, true);
+    register(service, 400, "Read-only admin");
+    service.moderate(100, 400, "verify");
+    service.setRolePermission(100, "moderator", PERMISSIONS.VERIFICATION_VERIFY, false);
+    service.setRolePermission(100, "moderator", PERMISSIONS.VERIFICATION_REJECT, false);
+    service.setRolePermission(100, "moderator", PERMISSIONS.USERS_BLOCK, false);
+    service.setModerator(100, 400, true);
+
+    assert.deepEqual(service.listVerificationReviewers(), [100, 200]);
   });
 
   it("lists roles and permissions and safely updates moderator capabilities", () => {

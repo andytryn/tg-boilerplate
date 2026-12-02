@@ -105,6 +105,8 @@
   "customTimeZone": "✍️ Masukkan zona waktu lain",
   "timeZoneInputPrompt": "Kirim zona waktu IANA (contoh: Europe/London). Gunakan /cancel untuk membatalkan.",
   "timeZoneInputInvalid": "Zona waktu tidak sah. Kirim zona waktu IANA yang benar atau /cancel untuk membatalkan.",
+  "newVerificationRequest": "🔔 Permintaan Verifikasi Baru\n\n👤 Nama: {name}\n🔗 Nama akun: {username}\n🆔 ID: {id}\n\nPilih tindakan untuk meninjau permintaan ini.",
+  "usernameUnavailable": "Tidak ada",
   "notificationVerify": "✅ Akun Anda telah disetujui. Kirim /start untuk membuka menu bot.",
   "notificationReject": "❌ Permintaan akun Anda belum disetujui. Hubungi admin jika Anda memerlukan informasi lebih lanjut.",
   "notificationUnverify": "⏳ Persetujuan akun Anda telah dicabut dan akses ditangguhkan.",
@@ -117,5 +119,6 @@
   "statusBlockedMessage": "🚫 Akun Dinonaktifkan\n\nAkses bot untuk akun ini telah dinonaktifkan oleh admin.",
   "statusVerifiedMessage": "✅ Akun Anda aktif.",
   "roleApprovalLabel": "➕ Jadikan moderator",
+  "blockPending": "🚫 Blokir akun",
   "revokeModeratorLabel": "➖ Cabut peran moderator"
 }

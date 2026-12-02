@@ -89,7 +89,7 @@ Settings, user moderation, role management, and process controls are accessed th
 
 ## Built-in account and admin flow
 
-- `/start` registers new users with `pending` status or refreshes their profile. A rejected user who starts again creates a new pending verification request. A blocked user remains blocked.
+- `/start` registers new users with `pending` status or refreshes their profile. A rejected user who starts again creates a new pending verification request. A blocked user remains blocked. New and reopened verification requests notify verified reviewers by private message; inline Verify, Reject, and Block buttons are shown only when the recipient has the corresponding permission.
 - Only the exact account configured in `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with the `super_admin` role. Other users never receive admin privileges implicitly.
 - The verified user opens **Settings** from the `/start` inline keyboard. Settings include per-user time-zone and language choices; the time zone defaults to `Asia/Jakarta`. The time-zone menu offers common zones and a custom IANA time-zone input.
 - Authorized administrators can open **Admin Panel** from Settings. Account categories are grouped under **Users** with paginated lists and account details. The super administrator also has **Roles** and **Permissions** menus. Role details show permission state; permissions list their assigned roles. Moderation and role changes are audited.
@@ -114,16 +114,55 @@ Translations are stored in `src/presentation/telegram/locales/id.json` and `en.j
 
 Use `logger` from `src/infrastructure/logging/logger.ts` (`trace`, `debug`, `info`, `warn`, `error`, `fatal`) rather than `console.*`. Log entries include a timestamp, level, process ID, and message. ANSI color is used in TTY terminals; errors and fatal entries go to stderr. Never log bot tokens, message contents, or other secrets.
 
-## Layout
+## Project structure
 
 ```text
-src/
-  application/       User use cases and repository port
-  config/            Environment configuration
-  domain/            User states, permissions, and domain types
-  infrastructure/    SQLite repository, migration, logger, and scheduler
-  presentation/      grammY commands, menus, callbacks, and locales
-  main.ts            Composition, command registration, scheduler(s), lifecycle, startup
-
-db/migrations/       Single initial schema
+tg-boilerplate/
+├── db/
+│   └── migrations/
+│       └── 20261202000000_initial_schema.sql  # Initial SQLite schema
+├── src/
+│   ├── application/
+│   │   ├── ports/
+│   │   │   └── user-repository.ts             # Persistence contract
+│   │   ├── user-service.ts                     # Account and authorization use cases
+│   │   └── user-service.spec.ts
+│   ├── config/
+│   │   └── env.ts                              # Environment validation
+│   ├── domain/
+│   │   └── user.ts                             # User, permission, role, and status types
+│   ├── infrastructure/
+│   │   ├── logging/
+│   │   │   ├── logger.ts                       # CLI logger
+│   │   │   └── logger.spec.ts
+│   │   ├── scheduler/
+│   │   │   ├── scheduler.ts                    # Process-local recurring job runner
+│   │   │   └── scheduler.spec.ts
+│   │   └── sqlite/
+│   │       ├── database.ts                     # SQLite connection and migration setup
+│   │       ├── user-repository.ts               # SQLite persistence adapter
+│   │       └── user-repository.spec.ts
+│   ├── presentation/
+│   │   └── telegram/
+│   │       ├── locales/
+│   │       │   ├── en.json                     # English UI strings
+│   │       │   └── id.json                     # Indonesian UI strings
+│   │       ├── admin-menu.ts                   # Admin, review, role, and process menus
+│   │       ├── admin-menu.spec.ts
+│   │       ├── bot.ts                          # grammY bot and command wiring
+│   │       ├── i18n.ts                         # Typed translation lookup
+│   │       ├── settings-menu.ts                # User settings and input handling
+│   │       └── shared.ts                       # Shared Telegram helpers
+│   └── main.ts                                 # Composition root and process lifecycle
+├── .env.example                                # Environment variable template
+├── AGENT.md                                    # Instructions for coding agents
+├── ARCHITECTURE.md                             # Layer boundaries and implementation rules
+├── biome.json                                  # Lint and formatting configuration
+├── package.json                                # Scripts and dependencies
+├── pnpm-lock.yaml                              # Locked pnpm dependency versions
+├── pnpm-workspace.yaml                         # pnpm workspace settings
+├── README.md                                   # Setup and usage guide
+└── tsconfig.json                               # TypeScript configuration
 ```
+
+Runtime files such as `.env`, SQLite database files under `data/`, `node_modules/`, and generated output are local or generated and are intentionally not part of the tracked project tree.
