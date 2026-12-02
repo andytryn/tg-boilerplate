@@ -62,7 +62,9 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   actor_telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
   target_telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
   action TEXT NOT NULL CHECK (
-    action IN ('verify', 'reject', 'unverify', 'block', 'unblock', 'role_grant', 'role_revoke')
+    action IN (
+      'verify', 'reject', 'unverify', 'block', 'unblock', 'delete_request', 'role_grant', 'role_revoke'
+    )
   ),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );

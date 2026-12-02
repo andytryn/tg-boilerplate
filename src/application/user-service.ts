@@ -175,7 +175,7 @@ export class UserService {
   moderate(
     actorTelegramId: number,
     targetTelegramId: number,
-    action: "verify" | "reject" | "unverify" | "block" | "unblock",
+    action: "verify" | "reject" | "unverify" | "block" | "unblock" | "delete_request",
   ) {
     const permissionByAction = {
       verify: PERMISSIONS.VERIFICATION_VERIFY,
@@ -183,6 +183,7 @@ export class UserService {
       unverify: PERMISSIONS.VERIFICATION_VERIFY,
       block: PERMISSIONS.USERS_BLOCK,
       unblock: PERMISSIONS.USERS_BLOCK,
+      delete_request: PERMISSIONS.VERIFICATION_REJECT,
     } as const;
     this.requirePermission(actorTelegramId, permissionByAction[action]);
     if (actorTelegramId === targetTelegramId) {
@@ -198,6 +199,7 @@ export class UserService {
       reject: "pending",
       unverify: "verified",
       unblock: "blocked",
+      delete_request: "pending",
     } as const;
     if (action !== "block" && action !== "unblock" && target.status !== expectedStatus[action]) {
       throw new Error(`Cannot ${action} a user with status ${target.status}.`);
@@ -207,6 +209,12 @@ export class UserService {
     }
     if (action === "unblock" && target.status !== expectedStatus.unblock) {
       throw new Error(`Cannot ${action} a user with status ${target.status}.`);
+    }
+    if (action === "delete_request") {
+      const deleted = this.repository.deletePendingVerificationRequest(targetTelegramId);
+      if (!deleted) throw new Error("Pending verification request was not found.");
+      this.repository.addAuditEntry(actorTelegramId, targetTelegramId, action);
+      return target;
     }
     const nextStatus = {
       verify: "verified",

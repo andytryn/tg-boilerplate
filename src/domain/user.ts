@@ -15,7 +15,13 @@ export interface PendingRequest extends User {
   requestedAt: string | null;
 }
 
-export type ModerationAction = "verify" | "reject" | "unverify" | "block" | "unblock";
+export type ModerationAction =
+  | "verify"
+  | "reject"
+  | "unverify"
+  | "block"
+  | "unblock"
+  | "delete_request";
 export type AuditAction = ModerationAction | "role_grant" | "role_revoke";
 
 export const PERMISSIONS = {

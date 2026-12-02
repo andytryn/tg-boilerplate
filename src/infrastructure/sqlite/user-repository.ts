@@ -137,6 +137,13 @@ export class SqliteUserRepository implements UserRepository {
     return row.count;
   }
 
+  deletePendingVerificationRequest(telegramId: number): boolean {
+    const result = this.database
+      .prepare("DELETE FROM verification_requests WHERE telegram_id = ? AND status = 'pending'")
+      .run(telegramId);
+    return result.changes > 0;
+  }
+
   listPermissions(): PermissionDefinition[] {
     return this.database
       .prepare("SELECT name, description FROM permissions ORDER BY name")
