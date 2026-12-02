@@ -6,7 +6,7 @@
   "home": "🏠 Main Menu",
   "backSettings": "⬅️ Back to Settings",
   "languagePrompt": "🌐 LANGUAGE\n━━━━━━━━━━━━━━━━━━━━\nChoose the bot display language:",
-  "hello": "👋 Hello, {name}.\n━━━━━━━━━━━━━━━━━━━━\n✅ Your account is active.\nChoose a menu to continue.",
+  "hello": "👋 Hello, {name}!\n\n✨ Your account is active and ready to use.\n\nChoose an option below to manage your preferences.",
   "greeting": "Hello, {name}.",
   "homeOnlyPrivate": "The menu is available in private chats only.",
   "roleOnlySuperAdmin": "Only the super administrator can manage roles.",

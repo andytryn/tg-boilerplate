@@ -6,7 +6,7 @@
   "home": "🏠 Menu Utama",
   "backSettings": "⬅️ Kembali ke Pengaturan",
   "languagePrompt": "🌐 BAHASA\n━━━━━━━━━━━━━━━━━━━━\nPilih bahasa tampilan bot:",
-  "hello": "👋 Halo, {name}.\n━━━━━━━━━━━━━━━━━━━━\n✅ Akun Anda aktif.\nPilih menu untuk melanjutkan.",
+  "hello": "👋 Halo, {name}!\n\n✨ Akunmu sudah aktif dan siap digunakan.\n\nPilih menu di bawah untuk mengatur preferensimu.",
   "greeting": "Halo, {name}.",
   "homeOnlyPrivate": "Menu hanya tersedia di chat pribadi.",
   "roleOnlySuperAdmin": "Hanya admin utama yang dapat mengelola role.",
