@@ -59,7 +59,7 @@ Scheduler instances are process-local and in-memory. Multiple bot replicas each 
 
 ## Database migrations
 
-Keep one SQL file per database table in `db/migrations/`. The filename is a zero-padded ordering prefix plus the table name, for example `002_users.sql`; give every new table its own new SQL file. This includes `schema_migrations`, which stores applied migration IDs.
+Keep exactly one SQL file per database table in `db/migrations/`, named `YYYYMMDDHHMMSS_create_<table_name>.sql`, for example `20261202000001_create_users.sql`. The 14-digit timestamp prefix establishes deterministic dependency order; give every new table its own new SQL file. This includes `schema_migrations`, which stores applied migration IDs.
 
 Each file owns exactly one table: its `CREATE TABLE`, indexes, table-specific seed data, and every subsequent `ALTER TABLE` or other schema/data migration affecting that table belong in that same file. Do not put changes to another table in the file. For cross-table setup such as role-permission seeds, place the seed in the file for the table receiving those rows. Maintain file order for foreign-key and seed dependencies.
 

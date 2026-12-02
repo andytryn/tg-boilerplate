@@ -22,7 +22,7 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
-Database migrations live in `db/migrations/`, with exactly one SQL file per table. A new table gets a new file. Any later `ALTER TABLE`, index, seed, or data change for an existing table must be appended to that table's file as a uniquely named `-- migration: <id>` section; do not make another SQL file for an existing table's changes. Never edit or remove an applied section. The runner records each file/section ID in `schema_migrations` and applies it once transactionally, so existing databases are upgraded without losing data. Runtime database files are local and ignored by Git.
+Database migrations live in `db/migrations/`, with exactly one SQL file per table, named `YYYYMMDDHHMMSS_create_<table_name>.sql` (for example, `20261202000001_create_users.sql`). A new table gets a new file. Any later `ALTER TABLE`, index, seed, or data change for an existing table must be appended to that table's file as a uniquely named `-- migration: <id>` section; do not make another SQL file for an existing table's changes. Never edit or remove an applied section. The runner records each file/section ID in `schema_migrations` and applies it once transactionally, so existing databases are upgraded without losing data. Runtime database files are local and ignored by Git.
 
 ## Background jobs (scheduler / watcher)
 
@@ -120,17 +120,17 @@ Use `logger` from `src/infrastructure/logging/logger.ts` (`trace`, `debug`, `inf
 ```text
 tg-boilerplate/
 ├── db/
-│   └── migrations/                            # One SQL file per database table
-│       ├── 001_schema_migrations.sql
-│       ├── 002_users.sql
-│       ├── 003_verification_requests.sql
-│       ├── 004_roles.sql
-│       ├── 005_permissions.sql
-│       ├── 006_user_roles.sql
-│       ├── 007_role_permissions.sql
-│       ├── 008_user_settings.sql
-│       ├── 009_audit_logs.sql
-│       └── 010_role_audit_logs.sql
+│   └── migrations/
+│       ├── 20261202000000_create_schema_migrations.sql # Tracks applied migration sections
+│       ├── 20261202000001_create_users.sql             # Telegram accounts and account status
+│       ├── 20261202000002_create_verification_requests.sql # Account verification requests
+│       ├── 20261202000003_create_roles.sql              # Admin role definitions and seeded roles
+│       ├── 20261202000004_create_permissions.sql        # Permission definitions and seeded permissions
+│       ├── 20261202000005_create_user_roles.sql         # User-to-role assignments
+│       ├── 20261202000006_create_role_permissions.sql   # Role-to-permission assignments and defaults
+│       ├── 20261202000007_create_user_settings.sql      # Per-user language and time-zone settings
+│       ├── 20261202000008_create_audit_logs.sql         # Moderation audit history and its upgrades
+│       └── 20261202000009_create_role_audit_logs.sql    # Role-change audit history
 ├── src/
 │   ├── application/
 │   │   ├── ports/

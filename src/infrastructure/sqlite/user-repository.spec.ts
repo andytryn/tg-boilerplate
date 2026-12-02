@@ -34,10 +34,10 @@ describe("SqliteUserRepository", () => {
         applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       );
       INSERT INTO schema_migrations (version) VALUES
-        ('009_audit_logs:001-create-table'),
-        ('009_audit_logs:002-index-target-created');
+        ('20261202000008_create_audit_logs:001-create-table'),
+        ('20261202000008_create_audit_logs:002-index-target-created');
     `);
-    applyMigrationFile(database, resolve("db/migrations/009_audit_logs.sql"));
+    applyMigrationFile(database, resolve("db/migrations/20261202000008_create_audit_logs.sql"));
 
     database
       .prepare(
