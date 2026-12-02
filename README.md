@@ -24,6 +24,23 @@ pnpm check     # typecheck, tests, lint, formatting
 
 The initial schema is initialized from the single SQL file in `db/migrations` at startup. Runtime database files are local and ignored by Git.
 
+## Background jobs (scheduler / watcher)
+
+A lightweight process-local scheduler is available at `src/infrastructure/scheduler/scheduler.ts`. Register jobs in `src/main.ts` before `scheduler.start()`:
+
+```ts
+scheduler.register({
+  name: "example watcher",
+  intervalMs: 60_000,
+  run: async (signal) => {
+    if (signal.aborted) return;
+    // Check for application changes and perform the required work.
+  },
+});
+```
+
+Jobs run once after their configured interval and are scheduled again only after the prior run finishes, so a slow job never overlaps itself. A job failure is logged and does not prevent later runs. Shutdown aborts the shared `AbortSignal`, clears pending timers, and waits for active jobs; long-running jobs should observe the signal and finish promptly. Use idempotent operations, and do not put secrets or message contents in job logs. This scheduler is in-memory and runs once per bot process; use a shared queue/lock or external scheduler if deploying multiple replicas or if jobs must survive restarts.
+
 ## Telegram commands
 
 The bot registers only two commands in Telegram’s command menu:

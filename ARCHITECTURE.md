@@ -9,10 +9,11 @@ This is a generic private-chat Telegram bot boilerplate. Keep the foundational a
 - `src/application/ports`: persistence contracts consumed by application services.
 - `src/infrastructure/sqlite`: SQLite connection, repository, and initial schema.
 - `src/infrastructure/logging`: timestamped TTY-pretty CLI logger. Use `logger`; do not use `console.*`, log secrets, or log message bodies.
+- `src/infrastructure/scheduler`: process-local recurring jobs for watcher and background-task use cases. Jobs receive an abort signal, do not overlap themselves, and should be idempotent.
 - `src/presentation/telegram`: grammY command handlers, InlineKeyboard screens, callback navigation, and private-chat checks.
 - `src/presentation/telegram/locales`: Indonesian and English JSON translations. Keep both files' keys in sync.
 - `src/presentation/telegram/i18n.ts`: typed JSON locale lookup and placeholder interpolation.
-- `src/main.ts`: composition root, Telegram command registration, long-polling lifecycle, and shutdown.
+- `src/main.ts`: composition root, Telegram command registration, scheduler job registration/start, long-polling lifecycle, and graceful shutdown.
 
 ## Commands and input cancellation
 
@@ -45,6 +46,10 @@ The private-chat-only Admin Panel groups paginated account lists under **Users**
 ## Settings
 
 The Settings menu contains time-zone and language choices, plus Admin Panel access for authorized users. IANA time zones are validated through `Intl.DateTimeFormat` and stored per user in `user_settings`, defaulting to `Asia/Jakarta`. The custom time-zone input is the current conversational flow handled by `/cancel`.
+
+## Background jobs and watchers
+
+Register recurring work in `src/main.ts` with the scheduler before calling `scheduler.start()`. The interval is a delay after each completed run, and only one run of the same job can be active at a time. Jobs should check their `AbortSignal` around long-running operations, use idempotent effects, and avoid logging secrets or user message contents. Shutdown aborts the signal, clears timers, and awaits active jobs before closing SQLite. This scheduler is process-local; multiple bot replicas each run the same jobs, so distributed locking or a shared queue is required for single-execution guarantees.
 
 ## Initial database
 

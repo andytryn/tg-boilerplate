@@ -1,10 +1,12 @@
 import { env } from "./config/env.js";
 import { logger } from "./infrastructure/logging/logger.js";
 import { database, userRepository } from "./infrastructure/sqlite/database.js";
+import { Scheduler } from "./infrastructure/scheduler/scheduler.js";
 import { createTelegramBot } from "./presentation/telegram/bot.js";
 import { UserService } from "./application/user-service.js";
 
 const userService = new UserService(userRepository, env.superAdminTelegramId);
+const scheduler = new Scheduler(logger);
 let stopping = false;
 let restarting = false;
 let pollingPromise: Promise<void> | null = null;
@@ -35,7 +37,7 @@ async function shutdown(reason: string): Promise<void> {
   stopping = true;
   logger.info(`Shutting down bot (${reason}).`);
   bot.stop();
-  await pollingPromise?.catch(() => undefined);
+  await Promise.all([pollingPromise?.catch(() => undefined), scheduler.stop()]);
   database.close();
   logger.info("Bot stopped and database closed.");
 }
@@ -77,4 +79,5 @@ async function registerBotCommands(): Promise<void> {
 }
 
 await registerBotCommands();
+scheduler.start();
 startPolling();
