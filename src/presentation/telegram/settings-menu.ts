@@ -5,6 +5,31 @@ import type { Language } from "../../domain/user.js";
 import { t } from "./i18n.js";
 import { isPrivateChat } from "./shared.js";
 
+const pendingTimeZoneInputs = new Map<number, { chatId: number; messageId: number }>();
+
+export function cancelPendingInput(telegramId: number): boolean {
+  return pendingTimeZoneInputs.delete(telegramId);
+}
+
+function timeZoneKeyboard(current: string, language: Language): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(
+      current === "Asia/Jakarta" ? "✅ Asia/Jakarta" : "Asia/Jakarta",
+      "timezone:set:Asia/Jakarta",
+    )
+    .text(current === "UTC" ? "✅ UTC" : "UTC", "timezone:set:UTC")
+    .row()
+    .text(
+      current === "Asia/Singapore" ? "✅ Asia/Singapore" : "Asia/Singapore",
+      "timezone:set:Asia/Singapore",
+    )
+    .text(current === "Asia/Tokyo" ? "✅ Asia/Tokyo" : "Asia/Tokyo", "timezone:set:Asia/Tokyo")
+    .row()
+    .text(t(language, "backSettings"), "settings:open")
+    .row()
+    .text(t(language, "customTimeZone"), "settings:timezone:custom");
+}
+
 export async function showSettingsMenu(
   context: Context,
   users: UserService,
@@ -60,27 +85,70 @@ export async function showTimeZoneMenu(
   }
   const current = users.getTimeZone(context.from.id);
   const language = users.getLanguage(context.from.id);
-  const keyboard = new InlineKeyboard()
-    .text(
-      current === "Asia/Jakarta" ? "✅ Asia/Jakarta" : "Asia/Jakarta",
-      "timezone:set:Asia/Jakarta",
-    )
-    .text(current === "UTC" ? "✅ UTC" : "UTC", "timezone:set:UTC")
-    .row()
-    .text(
-      current === "Asia/Singapore" ? "✅ Asia/Singapore" : "Asia/Singapore",
-      "timezone:set:Asia/Singapore",
-    )
-    .text(current === "Asia/Tokyo" ? "✅ Asia/Tokyo" : "Asia/Tokyo", "timezone:set:Asia/Tokyo")
-    .row()
-    .text(t(language, "backSettings"), "settings:open");
-  await context.editMessageText(t(language, "timeZoneText")(current), { reply_markup: keyboard });
+  await context.editMessageText(t(language, "timeZoneText", { zone: current }), {
+    reply_markup: timeZoneKeyboard(current, language),
+  });
   if (answerCallback) await context.answerCallbackQuery();
 }
 
 export function registerSettingsMenu(bot: import("grammy").Bot, users: UserService): void {
   bot.callbackQuery("settings:open", (context) => showSettingsMenu(context, users));
   bot.callbackQuery("settings:timezone", (context) => showTimeZoneMenu(context, users));
+  bot.callbackQuery("settings:timezone:custom", async (context) => {
+    if (
+      !context.from ||
+      !isPrivateChat(context) ||
+      users.findByTelegramId(context.from.id)?.status !== "verified"
+    ) {
+      await context.answerCallbackQuery({
+        text: t(context.from ? users.getLanguage(context.from.id) : "id", "notVerified"),
+        show_alert: true,
+      });
+      return;
+    }
+    const message = context.callbackQuery.message;
+    if (!message) {
+      await context.answerCallbackQuery({ show_alert: true });
+      return;
+    }
+    pendingTimeZoneInputs.set(context.from.id, {
+      chatId: message.chat.id,
+      messageId: message.message_id,
+    });
+    const language = users.getLanguage(context.from.id);
+    await context.reply(t(language, "timeZoneInputPrompt"));
+    await context.answerCallbackQuery();
+  });
+  bot.on("message:text", async (context, next) => {
+    const telegramId = context.from?.id;
+    if (!telegramId || !isPrivateChat(context)) return next();
+    const pending = pendingTimeZoneInputs.get(telegramId);
+    if (!pending) return next();
+
+    if (context.message.text.startsWith("/")) return next();
+
+    const language = users.getLanguage(telegramId);
+    if (users.findByTelegramId(telegramId)?.status !== "verified") {
+      pendingTimeZoneInputs.delete(telegramId);
+      await context.reply(t(language, "notVerified"));
+      return;
+    }
+    try {
+      users.setTimeZone(telegramId, context.message.text.trim());
+    } catch {
+      await context.reply(t(language, "timeZoneInputInvalid"));
+      return;
+    }
+    pendingTimeZoneInputs.delete(telegramId);
+    const zone = users.getTimeZone(telegramId);
+    await context.api.editMessageText(
+      pending.chatId,
+      pending.messageId,
+      t(language, "timeZoneText", { zone }),
+      { reply_markup: timeZoneKeyboard(zone, language) },
+    );
+    await context.reply(t(language, "timezoneSaved", { zone }));
+  });
   bot.callbackQuery("settings:language", async (context) => {
     if (!context.from || !isPrivateChat(context)) {
       await context.answerCallbackQuery({
@@ -137,7 +205,7 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       users.setTimeZone(context.from.id, zone);
       await showTimeZoneMenu(context, users, false);
       const language = users.getLanguage(context.from.id);
-      await context.answerCallbackQuery({ text: t(language, "timezoneSaved")(zone) });
+      await context.answerCallbackQuery({ text: t(language, "timezoneSaved", { zone }) });
     } catch {
       await context.answerCallbackQuery({
         text: t(users.getLanguage(context.from.id), "timezoneInvalid"),

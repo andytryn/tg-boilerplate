@@ -50,32 +50,12 @@ process.once("SIGTERM", () => void shutdown("SIGTERM"));
 async function registerBotCommands(): Promise<void> {
   const commands = [
     { command: "start", description: "Register or open the main menu" },
-    { command: "help", description: "Show available commands" },
-    { command: "settings", description: "Open account settings" },
-    { command: "admin", description: "Open the Admin Panel" },
-    { command: "pending", description: "List pending verification requests" },
-    { command: "verify", description: "Approve a user account" },
-    { command: "reject", description: "Reject a verification request" },
-    { command: "unverify", description: "Revoke account verification" },
-    { command: "block", description: "Block a user account" },
-    { command: "unblock", description: "Unblock an account (returns to pending)" },
-    { command: "grantmod", description: "Grant the moderator role" },
-    { command: "revokemod", description: "Revoke the moderator role" },
+    { command: "cancel", description: "Cancel the current input operation" },
   ] as const;
   const localizedCommands = {
     id: [
       { command: "start", description: "Daftar atau buka menu utama" },
-      { command: "help", description: "Tampilkan perintah yang tersedia" },
-      { command: "settings", description: "Buka pengaturan akun" },
-      { command: "admin", description: "Buka Admin Panel" },
-      { command: "pending", description: "Lihat permintaan verifikasi" },
-      { command: "verify", description: "Setujui akun pengguna" },
-      { command: "reject", description: "Tolak permintaan verifikasi" },
-      { command: "unverify", description: "Cabut verifikasi akun" },
-      { command: "block", description: "Blokir akun pengguna" },
-      { command: "unblock", description: "Buka blokir akun" },
-      { command: "grantmod", description: "Berikan role moderator" },
-      { command: "revokemod", description: "Cabut role moderator" },
+      { command: "cancel", description: "Batalkan input yang sedang berlangsung" },
     ],
     en: commands,
   };

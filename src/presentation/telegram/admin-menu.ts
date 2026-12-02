@@ -130,11 +130,14 @@ async function showRoleDetail(
   keyboard.text(t(language, "back"), "admin:roles");
   const roleInfo =
     role.name === "moderator"
-      ? `${description}\n${t(language, "roleMemberCount")(users.countRoleMembers(context.from.id, role.name))}`
+      ? `${description}\n${t(language, "roleMemberCount", { count: users.countRoleMembers(context.from.id, role.name) })}`
       : description;
-  await context.editMessageText(t(language, "roleDetail")(roleLabel, roleInfo), {
-    reply_markup: keyboard,
-  });
+  await context.editMessageText(
+    t(language, "roleDetail", { role: roleLabel, description: roleInfo }),
+    {
+      reply_markup: keyboard,
+    },
+  );
   await context.answerCallbackQuery();
 }
 
@@ -180,7 +183,7 @@ async function showPermissions(context: Context, users: UserService): Promise<vo
           ? t(language, "mainAdminRole")
           : t(language, "moderatorRoleLabel"),
       );
-    return `• ${permission.name} — ${label}\n  ${language === "id" ? "Role" : "Roles"}: ${assignedRoles.join(", ") || "—"}`;
+    return `• ${permission.name} — ${label}\n  ${t(language, "assignedRolesLabel")}: ${assignedRoles.join(", ") || "—"}`;
   });
   const keyboard = new InlineKeyboard()
     .text(t(language, "roleMenu"), "admin:roles")
@@ -249,7 +252,7 @@ async function showUserList(
   const text =
     total === 0
       ? `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "emptyList")}`
-      : `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "listPage")(page + 1, total)}`;
+      : `${statusTitle(status, language)}\n━━━━━━━━━━━━━━━━━━━━\n${t(language, "listPage", { page: page + 1, total })}`;
   await context.editMessageText(text, { reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();
 }
@@ -358,7 +361,7 @@ async function showUserDetail(
     status === "pending" ? `admin:pending:${page}` : `admin:list:${status}:${page}`,
   );
   const text = [
-    t(language, "accountDetail")(user.telegramId),
+    t(language, "accountDetail", { id: user.telegramId }),
     "━━━━━━━━━━━━━━━━━━━━",
     `${t(language, "name")}: ${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`,
     `${t(language, "username")}: ${user.username ? `@${user.username}` : "—"}`,
@@ -534,11 +537,11 @@ export function registerAdminMenu(
           await showUserDetail(context, users, telegramId, updatedUser.status, page, false);
         }
         const resultMessage = {
-          verify: t(language, "actionVerifyDone")(telegramId),
-          reject: t(language, "actionRejectDone")(telegramId),
-          unverify: t(language, "actionUnverifyDone")(telegramId),
-          block: t(language, "actionBlockDone")(telegramId),
-          unblock: t(language, "actionUnblockDone")(telegramId),
+          verify: t(language, "actionVerifyDone", { id: telegramId }),
+          reject: t(language, "actionRejectDone", { id: telegramId }),
+          unverify: t(language, "actionUnverifyDone", { id: telegramId }),
+          block: t(language, "actionBlockDone", { id: telegramId }),
+          unblock: t(language, "actionUnblockDone", { id: telegramId }),
         }[action];
         await context.answerCallbackQuery({ text: resultMessage });
       } catch {
@@ -565,8 +568,8 @@ export function registerAdminMenu(
       const language = users.getLanguage(context.from.id);
       await context.answerCallbackQuery({
         text: enabled
-          ? t(language, "moderatorGranted")(targetTelegramId)
-          : t(language, "moderatorRevoked")(targetTelegramId),
+          ? t(language, "moderatorGranted", { id: targetTelegramId })
+          : t(language, "moderatorRevoked", { id: targetTelegramId }),
       });
     } catch {
       await context.answerCallbackQuery({

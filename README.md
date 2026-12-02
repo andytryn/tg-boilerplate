@@ -1,6 +1,6 @@
 # Telegram Bot Boilerplate
 
-A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. The boilerplate includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process restart/shutdown controls, a colorful CLI logger, and a single initial SQL migration. It contains no product-specific integrations.
+A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and a single initial SQL migration. No product-specific integrations are included.
 
 ## Requirements and setup
 
@@ -22,33 +22,43 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
-The schema is initialized from the one SQL file in `db/migrations` at startup; `schema_migrations` records the applied version. Runtime database files are local and ignored by Git.
+The initial schema is initialized from the single SQL file in `db/migrations` at startup. Runtime database files are local and ignored by Git.
+
+## Telegram commands
+
+The bot registers only two commands in Telegram’s command menu:
+
+- `/start` registers the user or opens the main menu.
+- `/cancel` cancels a pending input operation, if one is active.
+
+Settings, user moderation, role management, and process controls are accessed through inline menus; they do not have slash-command entry points. `/cancel` currently applies to the custom time-zone input flow.
 
 ## Built-in account and admin flow
 
-- `/start` registers a user with `pending` status, or refreshes the account. A rejected user who starts again creates a fresh pending verification request. A blocked user stays blocked and cannot restore access by re-registering.
-- Only the exact account configured in `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with the `super_admin` role. Other users are never implicitly admins.
-- `/settings` opens **Pengaturan** with **Zona Waktu** and (for authorized admins) **Admin Panel**. Time zone is stored per account and defaults to `Asia/Jakarta`.
-- The Admin Panel groups account lists under **Pengguna** (active, pending approval, rejected, and blocked), with paged lists and account details. The super administrator also gets **Role** and **Permission** menus; role details show available permissions with `✅`/`▫️` state markers, and permission entries show their assigned roles. Role permissions cannot remove Admin Panel access from a role assigned to verified accounts. Moderation actions and role changes are written to audit tables.
-- `/pending`, `/verify <telegram_id>`, `/reject <telegram_id>`, `/unverify <telegram_id>`, `/block <telegram_id>`, and `/unblock <telegram_id>` are command equivalents protected by permission checks. `/unblock` returns an account to `pending`; approval is still required. The super admin can grant/revoke the moderator role with `/grantmod <verified_telegram_id>` and `/revokemod <telegram_id>`.
-- **Pengaturan bot** is only visible to the configured super administrator and requires confirmation for restart/shutdown. Restart restarts long polling in the current process. Shutdown stops the bot and closes SQLite; it does not terminate a parent process manager or require a service restart.
-- Menus and command descriptions are available in Indonesian and English. Each user can select a display language from Pengaturan; Telegram command menus are registered for both languages. Commands and callbacks are accepted in private chats only. Admin actions are checked on every callback; hiding a button is not considered authorization.
+- `/start` registers new users with `pending` status or refreshes their profile. A rejected user who starts again creates a new pending verification request. A blocked user remains blocked.
+- Only the exact account configured in `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with the `super_admin` role. Other users never receive admin privileges implicitly.
+- The verified user opens **Settings** from the `/start` inline keyboard. Settings include per-user time-zone and language choices; the time zone defaults to `Asia/Jakarta`. The time-zone menu offers common zones and a custom IANA time-zone input.
+- Authorized administrators can open **Admin Panel** from Settings. Account categories are grouped under **Users** with paginated lists and account details. The super administrator also has **Roles** and **Permissions** menus. Role details show permission state; permissions list their assigned roles. Moderation and role changes are audited.
+- Restart/shutdown controls are visible only to the configured super administrator and require confirmation. Restart restarts long polling within the current process. Shutdown stops the bot and closes SQLite; it does not restart a parent process manager.
+- Indonesian and English are supported. Users select their display language in Settings. Command descriptions are registered in both languages. Commands and callbacks are accepted in private chats only, and each administrative operation is authorized independently of the menu visibility.
 
 ## Telegram UI conventions
 
-Follow these rules when adding user-facing Telegram UI:
+1. Use a concise screen title, emoji section markers, the divider `━━━━━━━━━━━━━━━━━━━━`, and a short instruction. Localize every user-facing string in both JSON locale files.
+2. Prefer `InlineKeyboard` callbacks for navigation and administrative actions. Keep callback data short and namespaced, for example `settings:open`, `timezone:set:<IANA-zone>`, `admin:home`, `admin:list:<status>:<page>`, and `admin:action:<action>:<id>:<status>:<page>`.
+3. Use `editMessageText(..., { reply_markup })` to navigate an existing screen and `reply` for command entry points or input prompts. Answer every callback with `answerCallbackQuery`, including denied and error cases.
+4. Re-check private-chat, account status, and permissions for every callback. Callback data is untrusted. Enforce business rules in `UserService`, not by hiding buttons.
+5. Include a clear back/navigation button. Paginate potentially unbounded lists.
+6. Keep buttons and callback data within Telegram limits. Do not include secrets or sensitive information in callback data.
+7. Keep presentation in `src/presentation/telegram`, business rules in `src/application`, shared types in `src/domain`, and persistence in `src/infrastructure`.
 
-1. Use compact Indonesian screen titles in uppercase, emoji section markers, and a consistent divider (`━━━━━━━━━━━━━━━━━━━━`). Present one concise instruction per screen.
-2. Prefer `InlineKeyboard` callbacks for navigation and actions. Keep callback data short, namespaced, and predictable: `settings:open`, `timezone:set:<IANA-zone>`, `admin:home`, `admin:list:<status>:<page>`, `admin:user:<id>:<status>:<page>`, and `admin:action:<action>:<id>:<status>:<page>`.
-3. Render a screen with `editMessageText(..., { reply_markup })` when navigating an existing menu. Use `reply` for command entry points and notifications. Every callback must answer using `answerCallbackQuery`, including denied/error paths.
-4. Re-check private-chat, account status, and permissions inside every callback handler. Do not trust callback data supplied by Telegram clients. Use the application service for validation, not UI-only checks.
-5. Include a clear back/navigation button. Paginate potentially unbounded account/request lists; do not place an entire user list in one Telegram message.
-6. Keep screens and button labels short enough for Telegram. Do not put secrets, access tokens, or sensitive details in callback data.
-7. Keep presentation handlers under `src/presentation/telegram`, business rules in `src/application`, shared types in `src/domain`, and persistence in `src/infrastructure`.
+## Localization
+
+Translations are stored in `src/presentation/telegram/locales/id.json` and `en.json`. Keep keys synchronized and use `t(language, key, variables)` from `i18n.ts` for typed translation lookup and placeholder interpolation.
 
 ## CLI logger
 
-Use `logger` from `src/infrastructure/logging/logger.ts` (`trace`, `debug`, `info`, `warn`, `error`, `fatal`) rather than `console.*`. Each line has a timestamp, level badge, process ID, and message; ANSI color is enabled in TTY terminals and omitted for redirected output. Error/fatal output goes to stderr. Optional details are JSON-serialized, and `Error` objects include their stack. Do not log bot tokens, message contents, or other secrets.
+Use `logger` from `src/infrastructure/logging/logger.ts` (`trace`, `debug`, `info`, `warn`, `error`, `fatal`) rather than `console.*`. Log entries include a timestamp, level, process ID, and message. ANSI color is used in TTY terminals; errors and fatal entries go to stderr. Never log bot tokens, message contents, or other secrets.
 
 ## Layout
 
@@ -58,8 +68,8 @@ src/
   config/            Environment configuration
   domain/            User states, permissions, and domain types
   infrastructure/    SQLite repository, migration, and logger
-  presentation/      grammY commands, menus, and callbacks
-  main.ts            Composition, lifecycle, and startup
+  presentation/      grammY commands, menus, callbacks, and locales
+  main.ts            Composition, command registration, lifecycle, startup
 
 db/migrations/       Single initial schema
 ```
