@@ -15,6 +15,27 @@ This is a generic private-chat Telegram bot boilerplate. Keep the foundational a
 - `src/presentation/telegram/i18n.ts`: typed JSON locale lookup and placeholder interpolation.
 - `src/main.ts`: composition root, Telegram command registration, scheduler job registration/start, long-polling lifecycle, and graceful shutdown.
 
+## Dependency and module boundaries
+
+Keep the current layered architecture; do not introduce CQRS buses, a DI container, microservice-oriented vertical slices, or extra abstraction layers by default. Add structure only when a real use case benefits from it.
+
+Dependencies point inward: presentation may call application services; application may depend on domain types and application ports; infrastructure implements ports and may depend on domain/application contracts. Domain code must not import grammY, SQLite, environment configuration, logging, or other infrastructure. The composition root (`src/main.ts`) wires concrete implementations. Avoid circular dependencies and imports that bypass a layer's public contract.
+
+A module/file should have one cohesive reason to change. Split a file when it starts owning multiple distinct responsibilities, when a change routinely affects unrelated sections, or when the behavior is hard to test in isolation. Group extracted code by capability/use case, not by arbitrary line-count targets; avoid both god files and one-function-per-file fragmentation. Keep related tests close to their source as `*.spec.ts`.
+
+Current modularity assessment: `src/presentation/telegram/admin-menu.ts` combines formatting, navigation, role/permission screens, account review, moderation callbacks, and process controls, so it is a strong candidate for incremental extraction into focused admin presentation modules. Preserve existing callback behavior and add/update specs during that refactor. Do not split a cohesive repository or service solely because it is longer than another file.
+
+## Data and code consistency
+
+- Use `camelCase` for TypeScript properties and variables, `PascalCase` for types/classes, `UPPER_SNAKE_CASE` for environment keys, and `snake_case` for SQLite tables/columns. Convert database row shapes to domain/application shapes at the repository boundary; do not leak raw SQLite rows into presentation code.
+- Keep Telegram IDs numeric in TypeScript and SQLite `INTEGER`. Treat callback data and Telegram updates as untrusted input: parse, validate, and authorize them at the presentation/application boundary before use. Do not rely on TypeScript casts as runtime validation.
+- Store timestamps as UTC ISO-8601 values. Keep user time zones as preferences used only for display; do not persist localized date strings or infer a user's zone from server locale.
+- Represent absent nullable database values as `null` in domain-facing TypeScript types. Use optional properties only when the shape genuinely may omit a field, and normalize consistently at the repository boundary.
+- Parameterize SQL values; never interpolate user-provided values into SQL. Keep multi-statement persistence changes atomic in SQLite transactions, and enforce state/permission invariants in application services as well as database constraints where appropriate.
+- Keep translations in both locale files with matching keys; use the typed i18n helper instead of embedding user-facing copy in handlers.
+- Use strict types and narrow `unknown` at boundaries. Avoid `any`, unchecked input casts, duplicated conversion/formatting logic, magic strings for shared domain concepts, and broad catch blocks that hide actionable errors.
+- Follow Biome formatting/linting and existing kebab-case file naming. Prefer small, intention-revealing functions and early validation; extract shared helpers only when reuse or clear responsibility boundaries justify them.
+
 ## Commands and input cancellation
 
 Only `/start` and `/cancel` are registered with Telegram:

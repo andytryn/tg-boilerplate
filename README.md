@@ -34,6 +34,15 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
+## Architecture and clean-code conventions
+
+- Keep the existing domain/application/infrastructure/presentation layers and let dependencies point inward. Presentation calls application services; application depends on domain types and ports; infrastructure implements those ports; `src/main.ts` wires concrete components. Keep the domain independent of grammY, SQLite, environment configuration, and logging.
+- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior.
+- Use `camelCase` in TypeScript and `snake_case` for SQLite names. Map SQLite rows into domain/application types in repository adapters. Keep Telegram IDs numeric, validate callback/update data at runtime, and never rely on a type assertion as validation.
+- Persist timestamps as UTC ISO-8601. Apply a user's time zone only for display. Represent nullable persisted values consistently as `null` in domain-facing types.
+- Parameterize SQL values and use SQLite transactions for atomic multi-step writes. Enforce authorization and state transitions in application services. Keep translations synchronized across Indonesian and English locale files and use the typed i18n helper.
+- Follow strict TypeScript and Biome conventions; prefer clear, focused functions and avoid `any`, duplicate conversions, unnecessary abstractions, and swallowed errors.
+
 ## Required tests for code changes
 
 Every change to production code must include or update a relevant `*.spec.ts` test, across all project layers: domain, application, infrastructure, presentation, configuration, and startup. This requirement applies to new features, bug fixes, refactors, and behavior changes; cover relevant success, failure, and boundary cases. Do not consider a code change complete until its spec and `pnpm check` pass. Database migration specs must run against SQLite and verify schema/data, safe reruns, and preservation of existing data during upgrades. Documentation-only changes do not require a spec.
