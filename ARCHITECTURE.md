@@ -49,7 +49,11 @@ The Settings menu contains time-zone and language choices, plus Admin Panel acce
 
 ## Background jobs and watchers
 
-Register recurring work in `src/main.ts` with the scheduler before calling `scheduler.start()`. The interval is a delay after each completed run, and only one run of the same job can be active at a time. Jobs should check their `AbortSignal` around long-running operations, use idempotent effects, and avoid logging secrets or user message contents. Shutdown aborts the signal, clears timers, and awaits active jobs before closing SQLite. This scheduler is process-local; multiple bot replicas each run the same jobs, so distributed locking or a shared queue is required for single-execution guarantees.
+Register recurring work in `src/main.ts` with a `Scheduler` before calling `start()`. The default composition uses one instance; add jobs to it by name when they share the same lifecycle. A single instance can own multiple jobs: each job gets its own timer, so different jobs may run concurrently, while one job never overlaps itself. Its interval is a delay after that job's completed run. Failures are logged and later runs continue.
+
+Use multiple `Scheduler` instances only to separate job groups when they need independent lifecycle ownership, startup, or shutdown handling. Each instance has its own job registry, timers, and abort signal; names must be unique only within that instance. The composition root must start every instance and stop all of them with `Promise.all` during graceful shutdown, before closing resources the jobs may use (such as SQLite). Stopping one instance does not stop another. Long-running jobs should observe the provided `AbortSignal`, use idempotent effects, and avoid logging secrets or user message contents.
+
+Scheduler instances are process-local and in-memory. Multiple bot replicas each run all their configured scheduler instances and jobs, so multiple instances do not provide distributed coordination. Use a shared queue/lock or external scheduler when jobs need single-execution guarantees across replicas or must survive process restarts.
 
 ## Initial database
 

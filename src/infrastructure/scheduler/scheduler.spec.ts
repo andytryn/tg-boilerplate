@@ -8,6 +8,12 @@ function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+async function waitFor(predicate: () => boolean, timeoutMs = 1_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate() && Date.now() < deadline) await wait(5);
+  assert.ok(predicate(), "condition was not met before timeout");
+}
+
 test("runs registered jobs at intervals without overlapping executions", async () => {
   const scheduler = new Scheduler(quietLogger);
   let activeRuns = 0;
@@ -27,7 +33,7 @@ test("runs registered jobs at intervals without overlapping executions", async (
   });
 
   scheduler.start();
-  await wait(35);
+  await waitFor(() => runCount >= 2);
   await scheduler.stop();
 
   assert.ok(runCount >= 2);
@@ -104,7 +110,7 @@ test("continues scheduling a job after an execution fails", async () => {
   });
 
   scheduler.start();
-  await wait(12);
+  await waitFor(() => runCount >= 2);
   await scheduler.stop();
 
   assert.ok(runCount >= 2);

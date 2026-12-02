@@ -39,7 +39,44 @@ scheduler.register({
 });
 ```
 
-Jobs run once after their configured interval and are scheduled again only after the prior run finishes, so a slow job never overlaps itself. A job failure is logged and does not prevent later runs. Shutdown aborts the shared `AbortSignal`, clears pending timers, and waits for active jobs; long-running jobs should observe the signal and finish promptly. Use idempotent operations, and do not put secrets or message contents in job logs. This scheduler is in-memory and runs once per bot process; use a shared queue/lock or external scheduler if deploying multiple replicas or if jobs must survive restarts.
+Jobs run once after their configured interval and are scheduled again only after that job's prior run finishes, so a job never overlaps itself. Different jobs within one scheduler may run concurrently. A job failure is logged and does not prevent later runs. Shutdown aborts that scheduler's shared `AbortSignal`, clears its pending timers, and waits for its active jobs; long-running jobs should observe the signal and finish promptly. Use idempotent operations, and do not put secrets or message contents in job logs.
+
+### One scheduler or multiple?
+
+Start with **one scheduler and multiple named jobs** when jobs belong to the same process lifecycle. Use **multiple `Scheduler` instances** only when you want separate job groups—for example, different subsystems, startup timing, or shutdown ownership. Every instance must be started and stopped by the composition root (`src/main.ts`); stopping one instance does not stop another. Job names only need to be unique within their own instance.
+
+Example composition for two independently managed groups (replace the existing single `scheduler` setup in `src/main.ts` if you need this arrangement):
+
+```ts
+const accountScheduler = new Scheduler(logger);
+const cleanupScheduler = new Scheduler(logger);
+
+accountScheduler.register({
+  name: "account watcher",
+  intervalMs: 30_000,
+  run: async (signal) => {
+    if (signal.aborted) return;
+    // Check account-related state.
+  },
+});
+
+cleanupScheduler.register({
+  name: "cleanup watcher",
+  intervalMs: 5 * 60_000,
+  run: async (signal) => {
+    if (signal.aborted) return;
+    // Run cleanup-related work.
+  },
+});
+
+const schedulers = [accountScheduler, cleanupScheduler];
+for (const scheduler of schedulers) scheduler.start();
+
+// In graceful shutdown, before closing shared resources such as SQLite:
+await Promise.all(schedulers.map((scheduler) => scheduler.stop()));
+```
+
+The current boilerplate composition creates one scheduler by default; no sample watcher jobs are enabled. Each instance is in-memory and runs in every bot process. Multiple bot replicas therefore run duplicate jobs regardless of how many scheduler instances each replica owns. Use a shared queue/lock or external scheduler for distributed single-execution guarantees or jobs that must survive restarts.
 
 ## Telegram commands
 
@@ -84,9 +121,9 @@ src/
   application/       User use cases and repository port
   config/            Environment configuration
   domain/            User states, permissions, and domain types
-  infrastructure/    SQLite repository, migration, and logger
+  infrastructure/    SQLite repository, migration, logger, and scheduler
   presentation/      grammY commands, menus, callbacks, and locales
-  main.ts            Composition, command registration, lifecycle, startup
+  main.ts            Composition, command registration, scheduler(s), lifecycle, startup
 
 db/migrations/       Single initial schema
 ```
