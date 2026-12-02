@@ -1,6 +1,18 @@
-# Telegram Bot Boilerplate
+<div align="center">
+  <h1>Telegram Bot Boilerplate</h1>
+  <p>A production-minded starter for private-chat Telegram bots, built with TypeScript, grammY, and SQLite.</p>
+  <p>
+    <a href="https://github.com/andytryn/tg-boilerplate/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/andytryn/tg-boilerplate?style=for-the-badge&logo=github&label=Stars&color=181717"></a>
+    <a href="https://github.com/andytryn/tg-boilerplate/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/andytryn/tg-boilerplate?style=for-the-badge&logo=github&label=Issues&color=8957e5"></a>
+    <a href="https://nodejs.org/"><img alt="Node.js 22.13 or newer" src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933.svg?style=for-the-badge&logo=nodedotjs&logoColor=white"></a>
+    <a href="https://www.typescriptlang.org/"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-typed%20JavaScript-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white"></a>
+    <a href="https://grammy.dev/"><img alt="grammY Telegram framework" src="https://img.shields.io/badge/grammY-Telegram%20framework-009373.svg?style=for-the-badge"></a>
+    <a href="https://www.sqlite.org/"><img alt="SQLite" src="https://img.shields.io/badge/SQLite-persistence-003B57.svg?style=for-the-badge&logo=sqlite&logoColor=white"></a>
+    <a href="https://pnpm.io/"><img alt="pnpm 12" src="https://img.shields.io/badge/pnpm-12-F69220.svg?style=for-the-badge&logo=pnpm&logoColor=white"></a>
+  </p>
+</div>
 
-A clean starter for private-chat Telegram bots using TypeScript, grammY, and SQLite. It includes account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and maintainable table-scoped SQL migrations. No product-specific integrations are included.
+A clean, product-agnostic starter with account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and table-scoped SQL migrations.
 
 ## Requirements and setup
 
