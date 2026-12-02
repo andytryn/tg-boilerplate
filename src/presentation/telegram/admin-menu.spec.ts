@@ -55,7 +55,7 @@ test("formats permission entries as readable preformatted blocks", () => {
     formatPermissionEntries([
       {
         permission: "roles:manage",
-        description: "Kelola peran moderator",
+        description: "Kelola peran",
         roles: "Dimiliki oleh: 👑 Admin Utama",
       },
       {
@@ -65,7 +65,7 @@ test("formats permission entries as readable preformatted blocks", () => {
       },
     ]),
     [
-      "🔑 roles:manage\n   Kelola peran moderator\n   👥 Dimiliki oleh: 👑 Admin Utama",
+      "🔑 roles:manage\n   Kelola peran\n   👥 Dimiliki oleh: 👑 Admin Utama",
       "🔑 users:block\n   Blokir akun pengguna\n   👥 Dimiliki oleh: 👑 Admin Utama",
     ],
   );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { escapeHtml, formatAlignedAccountRows } from "./shared.js";
+import { escapeHtml, formatAlignedAccountRows, roleNotificationMessage } from "./shared.js";
 import { t } from "./i18n.js";
 
 test("aligns verification request details with padding", () => {
@@ -26,6 +26,17 @@ test("formats the account approval notification as a friendly localized message"
   assert.equal(
     t("en", "notificationVerify"),
     "🎉 Congratulations, your account has been approved!\n\nYour account is now active and ready to use.\n\nSend /start to open the main menu.",
+  );
+});
+
+test("formats localized notifications for dynamically named roles", () => {
+  assert.equal(
+    roleNotificationMessage("role_grant", "reviewer", "en"),
+    "✅ Role reviewer has been granted to your account.",
+  );
+  assert.equal(
+    roleNotificationMessage("role_revoke", "content_editor", "id"),
+    "ℹ️ Peran content_editor telah dicabut dari akun Anda.",
   );
 });
 

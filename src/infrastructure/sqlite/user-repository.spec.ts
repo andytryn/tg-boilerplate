@@ -6,6 +6,59 @@ import { applyMigrationFile, applyMigrations } from "./migration-runner.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 describe("SqliteUserRepository", () => {
+  it("renames the legacy moderator role without losing role assignments or permissions", () => {
+    const database = new Database(":memory:");
+    database.pragma("foreign_keys = ON");
+    database.exec(`
+      CREATE TABLE schema_migrations (
+        version TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+      CREATE TABLE users (telegram_id INTEGER PRIMARY KEY, status TEXT NOT NULL);
+      CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, description TEXT NOT NULL);
+      CREATE TABLE permissions (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, description TEXT NOT NULL);
+      CREATE TABLE user_roles (
+        telegram_id INTEGER NOT NULL REFERENCES users (telegram_id),
+        role_id INTEGER NOT NULL REFERENCES roles (id),
+        PRIMARY KEY (telegram_id, role_id)
+      );
+      CREATE TABLE role_permissions (
+        role_id INTEGER NOT NULL REFERENCES roles (id),
+        permission_id INTEGER NOT NULL REFERENCES permissions (id),
+        PRIMARY KEY (role_id, permission_id)
+      );
+      INSERT INTO users VALUES (200, 'verified');
+      INSERT INTO roles VALUES (1, 'super_admin', 'Full access'), (2, 'moderator', 'Review users');
+      INSERT INTO permissions VALUES
+        (1, 'verification:read', 'View requests'),
+        (2, 'verification:verify', 'Verify accounts'),
+        (3, 'verification:reject', 'Reject accounts');
+      INSERT INTO user_roles VALUES (200, 2);
+      INSERT INTO role_permissions VALUES (2, 1), (2, 2), (2, 3);
+      INSERT INTO schema_migrations (version) VALUES
+        ('20261202000003_create_roles:001-create-table'),
+        ('20261202000003_create_roles:002-seed-default-roles'),
+        ('20261202000006_create_role_permissions:001-create-table'),
+        ('20261202000006_create_role_permissions:002-seed-default-role-permissions');
+    `);
+
+    applyMigrationFile(database, resolve("db/migrations/20261202000003_create_roles.sql"));
+    applyMigrationFile(
+      database,
+      resolve("db/migrations/20261202000006_create_role_permissions.sql"),
+    );
+    const repository = new SqliteUserRepository(database);
+    const reviewer = repository.findRoleById(2);
+    assert.equal(reviewer?.name, "reviewer");
+    assert.deepEqual(repository.listUserRoles(200), [2]);
+    assert.deepEqual(reviewer?.permissions, [
+      "verification:read",
+      "verification:reject",
+      "verification:verify",
+    ]);
+    database.close();
+  });
+
   it("upgrades a legacy database through the audit table's own migration file", () => {
     const database = new Database(":memory:");
     database.pragma("foreign_keys = ON");
@@ -90,7 +143,9 @@ describe("SqliteUserRepository", () => {
     repository.register({ telegramId: 200, username: null, firstName: "User", lastName: null });
     repository.setStatus(200, "verified");
 
-    repository.setModerator(200, true);
+    const reviewer = repository.findRoleById(2);
+    assert.ok(reviewer);
+    repository.setUserRole(200, reviewer.id, true);
     const role = repository.createRole("content_editor", "Edit content");
     const permission = repository.createPermission("content:edit", "Edit published content");
     const panelPermission = repository
@@ -102,8 +157,10 @@ describe("SqliteUserRepository", () => {
     repository.setUserRole(200, role.id, true);
     repository.addRoleAuditEntry(100, 200, "role_grant", role.name);
     assert.equal(repository.findRoleById(role.id)?.permissions.includes(permission.name), true);
-    assert.deepEqual(repository.listUserRoles(200), [2, role.id]);
+    assert.deepEqual(repository.listUserRoles(200), [reviewer.id, role.id]);
     assert.equal(repository.countRoleAssignments(role.id), 1);
+    assert.equal(repository.countRoleMembers(reviewer.id), 1);
+    assert.throws(() => repository.deleteRole(role.id), /remove this role from all users/i);
     assert.doesNotThrow(() => repository.setRolePermissionById(role.id, panelPermission.id, false));
     repository.setStatus(200, "pending");
     assert.doesNotThrow(() => repository.setUserRole(200, role.id, false));
@@ -118,7 +175,7 @@ describe("SqliteUserRepository", () => {
 
     repository.setRolePermissionById(role.id, panelPermission.id, false);
     repository.setUserRole(200, role.id, false);
-    repository.setModerator(200, false);
+    repository.setUserRole(200, reviewer.id, false);
     repository.updateRole(role.id, "editor_team", "Updated role");
     repository.updatePermission(permission.id, "content:publish", "Publish content");
     assert.equal(repository.findPermissionById(permission.id)?.name, "content:publish");
@@ -181,6 +238,7 @@ describe("SqliteUserRepository", () => {
     });
     assert.equal(repository.hasPendingVerificationRequest(200), true);
     assert.equal(repository.countPendingRequests(), 1);
+    assert.equal(repository.findRoleById(2)?.name, "reviewer");
 
     repository.setTimeZone(200, "Europe/London");
     assert.equal(repository.getTimeZone(200), "Europe/London");
@@ -188,25 +246,30 @@ describe("SqliteUserRepository", () => {
     repository.setLanguage(200, "en");
     assert.equal(repository.getLanguage(200), "en");
     assert.equal(repository.listRoles().length, 2);
-    assert.equal(repository.countRoleMembers("super_admin"), 1);
+    const superAdminRole = repository.listRoles().find((role) => role.name === "super_admin");
+    const reviewerRole = repository.listRoles().find((role) => role.name === "reviewer");
+    const blockPermission = repository
+      .listPermissions()
+      .find((item) => item.name === "users:block");
+    const panelPermission = repository
+      .listPermissions()
+      .find((item) => item.name === "verification:read");
+    assert.ok(superAdminRole && reviewerRole && blockPermission && panelPermission);
+    assert.equal(repository.countRoleMembers(superAdminRole.id), 1);
     assert.equal(repository.listPermissions().length, 5);
-    repository.setRolePermission("moderator", "users:block", true);
+    repository.setRolePermissionById(reviewerRole.id, blockPermission.id, true);
     assert.equal(
-      repository
-        .listRoles()
-        .find((role) => role.name === "moderator")
-        ?.permissions.includes("users:block"),
+      repository.findRoleById(reviewerRole.id)?.permissions.includes("users:block"),
       true,
     );
-    repository.setRolePermission("moderator", "users:block", false);
+    repository.setRolePermissionById(reviewerRole.id, blockPermission.id, false);
+    repository.setStatus(200, "verified");
+    repository.setUserRole(200, reviewerRole.id, true);
     assert.throws(
-      () => repository.setRolePermission("moderator", "verification:read", false),
-      /active users/i,
+      () => repository.setRolePermissionById(reviewerRole.id, panelPermission.id, false),
+      /retain permission/i,
     );
     assert.equal(repository.getTimeZone(100), "Asia/Jakarta");
-
-    repository.setModerator(200, true);
-    assert.equal(repository.isModerator(200), true);
     assert.equal(repository.hasPermission(200, "verification:verify"), true);
     repository.addAuditEntry(100, 200, "role_grant");
     repository.addAuditEntry(100, 200, "verify");
@@ -227,9 +290,11 @@ describe("SqliteUserRepository", () => {
       ).count,
       1,
     );
-    repository.setModerator(200, false);
+    repository.setStatus(200, "pending");
+    repository.setUserRole(200, reviewerRole.id, false);
     assert.equal(repository.hasPermission(200, "verification:verify"), false);
-    repository.setModerator(200, true);
+    repository.setStatus(200, "verified");
+    repository.setUserRole(200, reviewerRole.id, true);
 
     repository.setStatus(200, "verified");
     assert.equal(repository.countPendingRequests(), 0);

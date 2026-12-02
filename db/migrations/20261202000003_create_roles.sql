@@ -9,3 +9,8 @@ CREATE TABLE IF NOT EXISTS roles (
 INSERT OR IGNORE INTO roles (name, description) VALUES
   ('super_admin', 'Full access to account administration and bot controls'),
   ('moderator', 'Review and verify account requests');
+
+-- migration: 003-rename-moderator-to-reviewer
+UPDATE roles
+SET name = 'reviewer', description = 'Review and verify account requests'
+WHERE name = 'moderator';

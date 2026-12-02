@@ -20,3 +20,14 @@ WHERE roles.name = 'moderator'
     'verification:verify',
     'verification:reject'
   );
+
+-- migration: 003-seed-reviewer-role-permissions
+INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+SELECT roles.id, permissions.id
+FROM roles CROSS JOIN permissions
+WHERE roles.name = 'reviewer'
+  AND permissions.name IN (
+    'verification:read',
+    'verification:verify',
+    'verification:reject'
+  );

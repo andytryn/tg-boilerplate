@@ -76,33 +76,6 @@ export class SqliteUserRepository implements UserRepository {
     return Boolean(row);
   }
 
-  isModerator(telegramId: number): boolean {
-    return Boolean(
-      this.database
-        .prepare(
-          `SELECT 1 FROM user_roles JOIN roles ON roles.id = user_roles.role_id
-           WHERE user_roles.telegram_id = ? AND roles.name = 'moderator' LIMIT 1`,
-        )
-        .get(telegramId),
-    );
-  }
-
-  setModerator(telegramId: number, enabled: boolean): void {
-    const moderator = this.database
-      .prepare("SELECT id FROM roles WHERE name = 'moderator'")
-      .get() as { id: number } | undefined;
-    if (!moderator) throw new Error("The moderator role is missing from the initial schema.");
-    if (enabled) {
-      this.database
-        .prepare("INSERT OR IGNORE INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
-        .run(telegramId, moderator.id);
-      return;
-    }
-    this.database
-      .prepare("DELETE FROM user_roles WHERE telegram_id = ? AND role_id = ?")
-      .run(telegramId, moderator.id);
-  }
-
   listRoles(): RoleDefinition[] {
     const rows = this.database
       .prepare(
@@ -140,6 +113,13 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   updateRole(roleId: number, name: string, description: string): RoleDefinition {
+    const existing = this.database.prepare("SELECT name FROM roles WHERE id = ?").get(roleId) as
+      | { name: string }
+      | undefined;
+    if (!existing) throw new Error("Role not found.");
+    if (existing.name === "super_admin") {
+      throw new Error("The super_admin role cannot be renamed or edited.");
+    }
     this.database
       .prepare("UPDATE roles SET name = ?, description = ? WHERE id = ?")
       .run(name, description, roleId);
@@ -149,18 +129,33 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   deleteRole(roleId: number): boolean {
-    return this.database.prepare("DELETE FROM roles WHERE id = ?").run(roleId).changes > 0;
+    const transaction = this.database.transaction(() => {
+      const role = this.database.prepare("SELECT name FROM roles WHERE id = ?").get(roleId) as
+        | { name: string }
+        | undefined;
+      if (!role) return false;
+      if (role.name === "super_admin") {
+        throw new Error("The super_admin role cannot be deleted.");
+      }
+      const assignment = this.database
+        .prepare("SELECT 1 FROM user_roles WHERE role_id = ? LIMIT 1")
+        .get(roleId);
+      if (assignment) {
+        throw new Error("Remove this role from all users before deleting it.");
+      }
+      return this.database.prepare("DELETE FROM roles WHERE id = ?").run(roleId).changes > 0;
+    });
+    return transaction();
   }
 
-  countRoleMembers(roleName: string): number {
+  countRoleMembers(roleId: number): number {
     const row = this.database
       .prepare(
         `SELECT COUNT(*) AS count FROM user_roles
-         JOIN roles ON roles.id = user_roles.role_id
          JOIN users ON users.telegram_id = user_roles.telegram_id
-         WHERE roles.name = ? AND users.status = 'verified'`,
+         WHERE user_roles.role_id = ? AND users.status = 'verified'`,
       )
-      .get(roleName) as { count: number };
+      .get(roleId) as { count: number };
     return row.count;
   }
 
@@ -224,49 +219,21 @@ export class SqliteUserRepository implements UserRepository {
     );
   }
 
-  setRolePermission(roleName: string, permission: Permission, enabled: boolean): void {
-    const transaction = this.database.transaction(() => {
-      const role = this.database.prepare("SELECT id FROM roles WHERE name = ?").get(roleName) as
-        | { id: number }
-        | undefined;
-      const row = this.database
-        .prepare("SELECT id FROM permissions WHERE name = ?")
-        .get(permission) as { id: number } | undefined;
-      if (!role || !row) throw new Error("Role or permission was not found.");
-      const permissionName = this.database
-        .prepare("SELECT name FROM permissions WHERE id = ?")
-        .get(row.id) as { name: string };
-      if (
-        !enabled &&
-        permissionName.name === "verification:read" &&
-        (roleName === "moderator" || this.countRoleMembers(roleName) > 0)
-      ) {
-        throw new Error(
-          "Moderators and roles assigned to active users must retain permission to view Admin Panel.",
-        );
-      }
-      if (enabled) {
-        this.database
-          .prepare("INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)")
-          .run(role.id, row.id);
-      } else {
-        this.database
-          .prepare("DELETE FROM role_permissions WHERE role_id = ? AND permission_id = ?")
-          .run(role.id, row.id);
-      }
-    });
-    transaction();
-  }
-
   setRolePermissionById(roleId: number, permissionId: number, enabled: boolean): void {
     const transaction = this.database.transaction(() => {
-      const role = this.database.prepare("SELECT name FROM roles WHERE id = ?").get(roleId) as
-        | { name: string }
+      const role = this.database.prepare("SELECT id, name FROM roles WHERE id = ?").get(roleId) as
+        | { id: number; name: string }
         | undefined;
       const permission = this.database
         .prepare("SELECT name FROM permissions WHERE id = ?")
         .get(permissionId) as { name: string } | undefined;
       if (!role || !permission) throw new Error("Role or permission was not found.");
+      if (role.name === "super_admin") {
+        throw new Error("The super_admin role permissions cannot be changed.");
+      }
+      if (enabled && permission.name === "roles:manage") {
+        throw new Error("Role management is restricted to the configured super administrator.");
+      }
       if (!enabled && permission.name === "verification:read") {
         const assignedUsers = this.database
           .prepare(
@@ -303,6 +270,19 @@ export class SqliteUserRepository implements UserRepository {
 
   setUserRole(telegramId: number, roleId: number, enabled: boolean): void {
     if (enabled) {
+      const role = this.database.prepare("SELECT name FROM roles WHERE id = ?").get(roleId) as
+        | { name: string }
+        | undefined;
+      if (!role) throw new Error("Role not found.");
+      if (role.name === "super_admin") {
+        throw new Error("The super_admin role is assigned only through configured bootstrap.");
+      }
+      const user = this.database
+        .prepare("SELECT status FROM users WHERE telegram_id = ?")
+        .get(telegramId) as { status: UserStatus } | undefined;
+      if (user?.status !== "verified") {
+        throw new Error("Only verified accounts can receive a role.");
+      }
       this.database
         .prepare("INSERT OR IGNORE INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
         .run(telegramId, roleId);
@@ -313,9 +293,6 @@ export class SqliteUserRepository implements UserRepository {
         | { name: string }
         | undefined;
       if (!role) throw new Error("Role not found.");
-      if (role.name === "moderator") {
-        throw new Error("Use the moderator state transition to revoke this role.");
-      }
       const user = this.database
         .prepare("SELECT status FROM users WHERE telegram_id = ?")
         .get(telegramId) as { status: UserStatus } | undefined;
@@ -453,6 +430,7 @@ export class SqliteUserRepository implements UserRepository {
         | { id: number }
         | undefined;
       if (!role) throw new Error("The super_admin role is missing from the initial schema.");
+      this.database.prepare("DELETE FROM user_roles WHERE telegram_id = ?").run(input.telegramId);
       this.database
         .prepare("INSERT OR IGNORE INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
         .run(input.telegramId, role.id);

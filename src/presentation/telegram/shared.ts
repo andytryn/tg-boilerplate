@@ -102,11 +102,22 @@ export async function notifyVerificationReviewers(
 
 type UserNotificationAction = Exclude<AuditAction, "delete_request">;
 
+export function roleNotificationMessage(
+  action: "role_grant" | "role_revoke",
+  roleName: string,
+  language: Language,
+): string {
+  return t(language, action === "role_grant" ? "notificationRoleGrant" : "notificationRoleRevoke", {
+    role: roleName,
+  });
+}
+
 export async function notifyUser(
   context: Context,
   telegramId: number,
   action: UserNotificationAction,
   language: Language = "id",
+  roleName?: string,
 ): Promise<void> {
   const message: Record<UserNotificationAction, string> = {
     verify: t(language, "notificationVerify"),
@@ -114,8 +125,8 @@ export async function notifyUser(
     unverify: t(language, "notificationUnverify"),
     block: t(language, "notificationBlock"),
     unblock: t(language, "notificationUnblock"),
-    role_grant: t(language, "notificationRoleGrant"),
-    role_revoke: t(language, "notificationRoleRevoke"),
+    role_grant: roleNotificationMessage("role_grant", roleName ?? "role", language),
+    role_revoke: roleNotificationMessage("role_revoke", roleName ?? "role", language),
   };
   await context.api.sendMessage(telegramId, message[action]).catch((error: unknown) => {
     logger.warn("Could not notify Telegram user", {

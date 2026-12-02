@@ -190,7 +190,7 @@ async function showRoles(context: Context, users: UserService): Promise<void> {
   for (const role of roles) {
     keyboard
       .text(
-        `${role.name === "super_admin" ? "👑" : "🎭"} ${role.name} · ${users.countRoleMembers(context.from.id, role.name)}`,
+        `${role.name === "super_admin" ? "👑" : "🎭"} ${role.name} · ${users.countRoleMembers(context.from.id, role.id)}`,
         `admin:roles:detail:${role.id}`,
       )
       .row();
@@ -235,14 +235,14 @@ async function showRoleDetail(context: Context, users: UserService, roleId: numb
       )
       .row();
   }
-  if (role.name !== "super_admin" && role.name !== "moderator") {
+  if (role.name !== "super_admin") {
     keyboard
       .text(t(language, "roleEdit"), `admin:roles:edit:${role.id}`)
       .text(t(language, "roleDelete"), `admin:roles:delete:${role.id}`)
       .row();
   }
   keyboard.text(t(language, "back"), "admin:roles");
-  const count = users.countRoleMembers(context.from.id, role.name);
+  const count = users.countRoleMembers(context.from.id, role.id);
   await context.editMessageText(
     t(language, "roleDetail", {
       role: role.name,
@@ -766,10 +766,26 @@ export function registerAdminMenu(
     const telegramId = Number(context.match[2]);
     const page = Number(context.match[3]);
     try {
+      const role = users.findRole(context.from.id, roleId);
+      if (!role || role.name === "super_admin") throw new Error("Role cannot be assigned.");
+      const enabled = !users.listAssignedRoles(context.from.id, telegramId).includes(roleId);
       users.assignRole(context.from.id, telegramId, roleId);
+      await notifyUser(
+        context,
+        telegramId,
+        enabled ? "role_grant" : "role_revoke",
+        users.getLanguage(telegramId),
+        role.name,
+      );
       await showUserDetail(context, users, telegramId, "verified", page, false);
       await context.answerCallbackQuery({
-        text: t(languageFor(context, users), "roleAssigned", { id: telegramId }),
+        text: t(languageFor(context, users), "roleAssigned", {
+          id: telegramId,
+          role: role.name,
+          action: enabled
+            ? t(languageFor(context, users), "granted")
+            : t(languageFor(context, users), "revoked"),
+        }),
       });
     } catch {
       await context.answerCallbackQuery({
@@ -889,35 +905,6 @@ export function registerAdminMenu(
       }
     },
   );
-  bot.callbackQuery(/^admin:role:(grant|revoke):(\d+):(\d+)$/, async (context) => {
-    if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
-      await context.answerCallbackQuery({
-        text: t(context.from ? users.getLanguage(context.from.id) : "id", "roleOnlySuperAdmin"),
-        show_alert: true,
-      });
-      return;
-    }
-    const action = context.match[1] === "grant" ? "role_grant" : "role_revoke";
-    const enabled = action === "role_grant";
-    const targetTelegramId = Number(context.match[2]);
-    const page = Number(context.match[3]);
-    try {
-      users.setModerator(context.from.id, targetTelegramId, enabled);
-      await notifyUser(context, targetTelegramId, action, users.getLanguage(targetTelegramId));
-      await showUserDetail(context, users, targetTelegramId, "verified", page, false);
-      const language = users.getLanguage(context.from.id);
-      await context.answerCallbackQuery({
-        text: enabled
-          ? t(language, "moderatorGranted", { id: targetTelegramId })
-          : t(language, "moderatorRevoked", { id: targetTelegramId }),
-      });
-    } catch {
-      await context.answerCallbackQuery({
-        text: t(context.from ? users.getLanguage(context.from.id) : "id", "roleChangeFailed"),
-        show_alert: true,
-      });
-    }
-  });
   bot.callbackQuery("admin:bot", (context) => showBotSettings(context, users));
   registerConfirmAction(bot, users, "restart", onRestart);
   registerConfirmAction(bot, users, "shutdown", onShutdown);
