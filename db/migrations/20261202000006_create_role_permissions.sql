@@ -25,3 +25,21 @@ WHERE roles.name = 'reviewer'
 -- migration: 004-remove-default-reviewer-role-permissions
 DELETE FROM role_permissions
 WHERE role_id IN (SELECT id FROM roles WHERE name IN ('moderator', 'reviewer'));
+
+-- migration: 005-protect-users-role-permissions
+DELETE FROM role_permissions
+WHERE role_id IN (SELECT id FROM roles WHERE name = 'users');
+
+CREATE TRIGGER IF NOT EXISTS protect_users_role_permissions_insert
+BEFORE INSERT ON role_permissions
+WHEN (SELECT name FROM roles WHERE id = NEW.role_id) = 'users'
+BEGIN
+  SELECT RAISE(ABORT, 'The users role cannot receive permissions.');
+END;
+
+CREATE TRIGGER IF NOT EXISTS protect_users_role_permissions_update
+BEFORE UPDATE ON role_permissions
+WHEN (SELECT name FROM roles WHERE id = NEW.role_id) = 'users'
+BEGIN
+  SELECT RAISE(ABORT, 'The users role cannot receive permissions.');
+END;

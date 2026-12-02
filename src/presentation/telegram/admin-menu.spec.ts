@@ -5,9 +5,16 @@ import {
   formatAccountDetailText,
   formatAlignedAccountRows,
   formatPermissionEntries,
+  isAssignableRoleName,
   parseCatalogInput,
   permissionTranslationKey,
 } from "./admin-menu.js";
+
+test("keeps built-in roles out of manual role assignment", () => {
+  assert.equal(isAssignableRoleName("super_admin"), false);
+  assert.equal(isAssignableRoleName("users"), false);
+  assert.equal(isAssignableRoleName("support_agent"), true);
+});
 
 test("maps built-in permission labels and falls back for dynamic permissions", () => {
   assert.equal(permissionTranslationKey("verification:read"), "permissionRead");

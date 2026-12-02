@@ -107,7 +107,7 @@
   "onlyPrivate": "This bot is available in private chats only.",
   "settingsPrivate": "Settings are available in private chats only.",
   "roleNotFound": "Role not found.",
-  "roleLocked": "Super-admin permissions cannot be changed.",
+  "roleLocked": "This built-in role cannot be changed.",
   "languageChanged": "Language updated.",
   "startupError": "An error occurred while registering your account. Please try again.",
   "actionDenied": "Access denied or the action failed.",
@@ -127,10 +127,10 @@
   "notificationUnblock": "↩️ Your account was unblocked. Access will be restored after an administrator verifies it again.",
   "notificationRoleGrant": "✅ Role {role} has been granted to your account.",
   "notificationRoleRevoke": "ℹ️ Role {role} has been revoked from your account.",
-  "statusPendingMessage": "⏳ Pending Approval\n\nYour account request has been recorded. Access will be available once an administrator approves it.",
+  "statusPendingMessage": "⏳ Pending Approval\n\nYour account request has been recorded and the users role assigned. Bot features will be available after an administrator approves your account.",
   "statusRejectedMessage": "❌ Request Not Approved\n\nAn administrator has not approved your account request. Contact them if you need more information.",
   "statusBlockedMessage": "🚫 Account Disabled\n\nBot access for this account has been disabled by an administrator.",
-  "statusVerifiedMessage": "✅ Your account is active.",
+  "statusVerifiedMessage": "✅ Your account is active. Send /start again to open the available features.",
   "blockPending": "🚫 Block",
   "blockAccount": "🚫 Block account"
 }

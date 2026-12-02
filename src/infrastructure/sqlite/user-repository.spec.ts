@@ -6,7 +6,7 @@ import { applyMigrationFile, applyMigrations } from "./migration-runner.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 describe("SqliteUserRepository", () => {
-  it("removes legacy moderator and reviewer roles with their assignments and permissions", () => {
+  it("removes legacy reviewer roles and seeds protected super_admin and users roles", () => {
     const database = new Database(":memory:");
     database.pragma("foreign_keys = ON");
     database.exec(`
@@ -52,12 +52,42 @@ describe("SqliteUserRepository", () => {
       database,
       resolve("db/migrations/20261202000006_create_role_permissions.sql"),
     );
+    applyMigrationFile(database, resolve("db/migrations/20261202000005_create_user_roles.sql"));
     const repository = new SqliteUserRepository(database);
-    assert.equal(repository.findRoleById(2), null);
-    assert.deepEqual(repository.listUserRoles(200), []);
+    assert.equal(
+      repository.listRoles().some((role) => role.name === "moderator"),
+      false,
+    );
+    assert.equal(
+      repository.listRoles().some((role) => role.name === "reviewer"),
+      false,
+    );
+    const usersRole = repository.listRoles().find((role) => role.name === "users");
+    assert.ok(usersRole);
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.deepEqual(
       repository.listRoles().map((role) => role.name),
-      ["super_admin"],
+      ["super_admin", "users"],
+    );
+    const permission = repository.listPermissions()[0];
+    assert.ok(permission);
+    assert.throws(
+      () =>
+        database
+          .prepare("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)")
+          .run(usersRole.id, permission.id),
+      /users role cannot receive permissions/i,
+    );
+    assert.throws(
+      () =>
+        database
+          .prepare("UPDATE roles SET description = ? WHERE id = ?")
+          .run("changed", usersRole.id),
+      /users role cannot be changed/i,
+    );
+    assert.throws(
+      () => database.prepare("DELETE FROM roles WHERE id = ?").run(usersRole.id),
+      /users role cannot be deleted/i,
     );
     assert.equal(
       (
@@ -152,6 +182,8 @@ describe("SqliteUserRepository", () => {
       lastName: null,
     });
     repository.register({ telegramId: 200, username: null, firstName: "User", lastName: null });
+    const usersRole = repository.listRoles().find((item) => item.name === "users");
+    assert.ok(usersRole);
     repository.setStatus(200, "verified");
 
     const role = repository.createRole("content_editor", "Edit content");
@@ -169,7 +201,7 @@ describe("SqliteUserRepository", () => {
     repository.setUserRole(200, role.id, true);
     repository.addRoleAuditEntry(100, 200, "role_grant", role.name);
     assert.equal(repository.findRoleById(role.id)?.permissions.includes(permission.name), true);
-    assert.deepEqual(repository.listUserRoles(200), [role.id]);
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id, role.id]);
     assert.equal(repository.countRoleAssignments(role.id), 1);
     assert.throws(() => repository.deleteRole(role.id), /remove this role from all users/i);
     assert.throws(
@@ -178,6 +210,7 @@ describe("SqliteUserRepository", () => {
     );
     repository.setStatus(200, "pending");
     assert.doesNotThrow(() => repository.setUserRole(200, role.id, false));
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(
       (
         database
@@ -189,6 +222,10 @@ describe("SqliteUserRepository", () => {
 
     repository.setRolePermissionById(role.id, panelPermission.id, false);
     repository.setUserRole(200, role.id, false);
+    assert.throws(
+      () => repository.setUserRole(200, usersRole.id, false),
+      /users role cannot be removed/i,
+    );
     repository.updateRole(role.id, "editor_team", "Updated role");
     repository.updatePermission(permission.id, "content:publish", "Publish content");
     assert.equal(repository.findPermissionById(permission.id)?.name, "content:publish");
@@ -231,8 +268,25 @@ describe("SqliteUserRepository", () => {
 
     assert.equal(admin.status, "verified");
     assert.equal(member.status, "pending");
+    const usersRole = repository.listRoles().find((role) => role.name === "users");
+    assert.ok(usersRole);
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(repository.hasPermission(100, "verification:read"), true);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
+    assert.equal(repository.hasPermission(200, "verification:verify"), false);
+    const panelPermission = repository
+      .listPermissions()
+      .find((permission) => permission.name === "verification:read");
+    assert.ok(panelPermission);
+    assert.throws(() => repository.deleteRole(usersRole.id), /users role cannot be deleted/i);
+    assert.throws(
+      () => repository.setRolePermissionById(usersRole.id, panelPermission.id, true),
+      /users role permissions cannot be changed/i,
+    );
+    assert.throws(
+      () => repository.updateRole(usersRole.id, "members", "Other"),
+      /users role cannot be renamed/i,
+    );
     assert.deepEqual(
       repository.listUsersWithPermissions(["verification:verify", "verification:reject"]),
       [admin],
@@ -249,6 +303,7 @@ describe("SqliteUserRepository", () => {
       firstName: "Member",
       lastName: "Account",
     });
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(repository.hasPendingVerificationRequest(200), true);
     assert.equal(repository.countPendingRequests(), 1);
 
@@ -257,22 +312,19 @@ describe("SqliteUserRepository", () => {
     assert.equal(repository.getLanguage(200), "id");
     repository.setLanguage(200, "en");
     assert.equal(repository.getLanguage(200), "en");
-    assert.equal(repository.listRoles().length, 1);
+    assert.equal(repository.listRoles().length, 2);
     const superAdminRole = repository.listRoles().find((role) => role.name === "super_admin");
     const reviewerRole = repository.createRole("reviewer", "Review requests");
     const blockPermission = repository
       .listPermissions()
       .find((item) => item.name === "users:block");
-    const panelPermission = repository
-      .listPermissions()
-      .find((item) => item.name === "verification:read");
     const verifyPermission = repository
       .listPermissions()
       .find((item) => item.name === "verification:verify");
     assert.ok(superAdminRole && blockPermission && panelPermission && verifyPermission);
     assert.equal(repository.countRoleMembers(superAdminRole.id), 1);
     assert.equal(repository.listPermissions().length, 5);
-    assert.deepEqual(repository.listUserRoles(200), []);
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
     repository.setRolePermissionById(reviewerRole.id, blockPermission.id, true);
     repository.setRolePermissionById(reviewerRole.id, verifyPermission.id, true);

@@ -18,6 +18,16 @@ test("aligns verification request details with padding", () => {
   );
 });
 
+test("communicates the default role, pending restrictions, and verified access in both locales", () => {
+  assert.match(t("id", "statusPendingMessage"), /peran users.*fitur bot tersedia setelah admin/i);
+  assert.match(
+    t("en", "statusPendingMessage"),
+    /users role assigned.*features.*after an administrator/i,
+  );
+  assert.match(t("id", "statusVerifiedMessage"), /kirim \/start kembali/i);
+  assert.match(t("en", "statusVerifiedMessage"), /send \/start again/i);
+});
+
 test("formats the account approval notification as a friendly localized message", () => {
   assert.equal(
     t("id", "notificationVerify"),

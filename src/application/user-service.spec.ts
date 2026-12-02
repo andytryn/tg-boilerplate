@@ -26,10 +26,11 @@ class MemoryUserRepository implements UserRepository {
       description: "Full access",
       permissions: Object.values(PERMISSIONS),
     },
+    { id: 2, name: "users", description: "Default users", permissions: [] },
   ];
   private readonly customPermissions: PermissionDefinition[] = [];
   private readonly assignedRoles = new Map<number, Set<number>>();
-  private nextRoleId = 2;
+  private nextRoleId = 3;
   private nextPermissionId = Object.values(PERMISSIONS).length + 1;
 
   findByTelegramId(telegramId: number): User | null {
@@ -71,7 +72,9 @@ class MemoryUserRepository implements UserRepository {
   }
 
   updateRole(roleId: number, name: string, description: string): RoleDefinition {
-    const role = this.roles.find((item) => item.id === roleId && item.name !== "super_admin");
+    const role = this.roles.find((item) => item.id === roleId);
+    if (role?.name === "users") throw new Error("The users role cannot be renamed or edited.");
+    if (role?.name === "super_admin") throw new Error("Role not found");
     if (!role) throw new Error("Role not found");
     if (this.roles.some((item) => item.id !== roleId && item.name === name)) {
       throw new Error("Role name already exists");
@@ -82,6 +85,8 @@ class MemoryUserRepository implements UserRepository {
   }
 
   deleteRole(roleId: number): boolean {
+    const role = this.findRoleById(roleId);
+    if (role?.name === "users") throw new Error("The users role cannot be deleted.");
     if (this.countRoleAssignments(roleId) > 0) {
       throw new Error("Remove this role from all users before deleting it.");
     }
@@ -148,7 +153,9 @@ class MemoryUserRepository implements UserRepository {
     const role = this.findRoleById(roleId);
     const permission = this.findPermissionById(permissionId);
     if (!role || !permission) throw new Error("Role or permission not found");
-    if (role.name === "super_admin") throw new Error("Super-admin permissions cannot be changed");
+    if (role.name === "super_admin" || role.name === "users") {
+      throw new Error(`The ${role.name} role permissions cannot be changed`);
+    }
     if (enabled && permission.name === PERMISSIONS.ROLES_MANAGE) {
       throw new Error("Role management is restricted to the configured super administrator.");
     }
@@ -163,6 +170,10 @@ class MemoryUserRepository implements UserRepository {
 
   setUserRole(telegramId: number, roleId: number, enabled: boolean): void {
     const roles = this.assignedRoles.get(telegramId) ?? new Set<number>();
+    const role = this.findRoleById(roleId);
+    if (role?.name === "users" && !enabled) {
+      throw new Error("The users role cannot be removed from an account.");
+    }
     if (enabled) roles.add(roleId);
     else roles.delete(roleId);
     this.assignedRoles.set(telegramId, roles);
@@ -193,6 +204,8 @@ class MemoryUserRepository implements UserRepository {
         }
       : { ...input, status: "pending", createdAt: now, updatedAt: now };
     this.users.set(user.telegramId, user);
+    if (!this.assignedRoles.has(user.telegramId))
+      this.assignedRoles.set(user.telegramId, new Set([2]));
     if (user.status === "pending") this.pendingRequests.add(user.telegramId);
     return user;
   }
@@ -299,7 +312,7 @@ function register(
 }
 
 describe("UserService", () => {
-  it("only bootstraps the configured administrator and keeps new accounts pending", () => {
+  it("assigns the default users role on registration without granting access before verification", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     const firstUser = register(service, 200, "First");
     const administrator = register(service, 100, "Administrator");
@@ -310,8 +323,14 @@ describe("UserService", () => {
     assert.equal(service.isTrustedAdmin(100), true);
     assert.equal(service.isTrustedAdmin(200), false);
     assert.deepEqual(service.listAssignedRoles(100, 100), [1]);
-    assert.deepEqual(service.listAssignedRoles(100, 200), []);
+    assert.deepEqual(service.listAssignedRoles(100, 200), [2]);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_READ), false);
+    assert.equal(service.listRoles(100).find((role) => role.id === 2)?.name, "users");
+    assert.throws(() => service.setLanguage(200, "en"), /verified users/i);
+    service.moderate(100, 200, "verify");
+    assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_READ), false);
+    assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), false);
+    assert.deepEqual(service.listAssignedRoles(100, 200), [2]);
   });
 
   it("allows an authorized administrator to approve a pending account and audits it", () => {
@@ -388,12 +407,12 @@ describe("UserService", () => {
     service.setRolePermissionById(100, reviewer.id, readPermission.id, true);
     service.assignRole(100, 200, reviewer.id);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), true);
-    assert.deepEqual(service.listAssignedRoles(100, 200), [reviewer.id]);
+    assert.deepEqual(service.listAssignedRoles(100, 200), [2, reviewer.id]);
     assert.deepEqual(repository.audit, ["verify:200", "role_grant:200:reviewer:100"]);
     assert.throws(() => service.assignRole(200, 300, reviewer.id), /permission/i);
     assert.throws(() => service.assignRole(100, 300, reviewer.id), /verified accounts/i);
     service.assignRole(100, 200, reviewer.id);
-    assert.deepEqual(service.listAssignedRoles(100, 200), []);
+    assert.deepEqual(service.listAssignedRoles(100, 200), [2]);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), false);
     assert.deepEqual(repository.audit.at(-1), "role_revoke:200:reviewer:100");
   });
@@ -449,7 +468,7 @@ describe("UserService", () => {
   it("lists roles and permissions and controls role permission changes by database ID", () => {
     const service = new UserService(new MemoryUserRepository(), 100);
     register(service, 100, "Administrator");
-    assert.equal(service.listRoles(100).length, 1);
+    assert.equal(service.listRoles(100).length, 2);
     assert.equal(service.listPermissions(100).length, 5);
     const reviewer = service.createRole(100, "reviewer", "Review requests");
     const blockPermission = service
@@ -480,7 +499,7 @@ describe("UserService", () => {
     );
   });
 
-  it("supports dynamic role and permission CRUD while protecting only super_admin", () => {
+  it("supports dynamic role and permission CRUD while protecting built-in roles", () => {
     const repository = new MemoryUserRepository();
     const service = new UserService(repository, 100);
     register(service, 100, "Administrator");
@@ -498,7 +517,7 @@ describe("UserService", () => {
     service.setRolePermissionById(100, role.id, panelPermission.id, true);
     assert.equal(service.findRole(100, role.id)?.permissions.includes(permission.name), true);
     service.assignRole(100, member.telegramId, role.id);
-    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [role.id]);
+    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [2, role.id]);
     assert.throws(() => service.deleteRole(100, role.id), /remove this role/i);
     assert.throws(
       () => service.updateRole(100, role.id, "renamed_role", "Description"),
@@ -514,9 +533,18 @@ describe("UserService", () => {
     service.deletePermission(100, permission.id);
     assert.equal(service.findPermission(100, permission.id), null);
 
+    const usersRole = service.findRole(100, 2);
+    assert.ok(usersRole);
     assert.throws(() => service.deleteRole(100, 1), /super_admin/i);
     assert.throws(() => service.updateRole(100, 1, "custom_role", "Description"), /super_admin/i);
+    assert.throws(() => service.deleteRole(100, usersRole.id), /users/i);
+    assert.throws(() => service.updateRole(100, usersRole.id, "members", "Description"), /users/i);
+    assert.throws(
+      () => service.setRolePermissionById(100, usersRole.id, panelPermission.id, true),
+      /users/i,
+    );
     assert.throws(() => service.deletePermission(100, 1), /built-in/i);
+    assert.throws(() => service.assignRole(100, member.telegramId, usersRole.id), /automatically/i);
     assert.throws(() => service.createRole(200, "unauthorized", "Role"), /permission/i);
     assert.throws(() => service.createRole(100, "Invalid Role", "Role"), /invalid role name/i);
     assert.throws(() => service.createPermission(100, "bad", " "), /description/i);
@@ -538,7 +566,7 @@ describe("UserService", () => {
     );
     service.assignRole(100, member.telegramId, role.id);
     service.moderate(100, member.telegramId, "unverify");
-    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), []);
+    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [2]);
     assert.ok(repository.audit.some((entry) => entry.includes("role_revoke:200:support_agent")));
   });
 
@@ -549,7 +577,7 @@ describe("UserService", () => {
     register(service, 200, "Pending");
     const reviewer = service.createRole(100, "reviewer", "Review users");
     assert.throws(() => service.assignRole(100, 200, reviewer.id), /verified/i);
-    assert.throws(() => service.assignRole(100, 100, 2), /cannot change/i);
+    assert.throws(() => service.assignRole(100, 100, 3), /cannot change/i);
     assert.throws(() => service.assignRole(100, 200, 1), /super_admin/i);
   });
 

@@ -119,8 +119,8 @@ export class UserService {
     this.requireRoleManager(actorTelegramId);
     const current = this.repository.findRoleById(roleId);
     if (!current) throw new Error("Role not found.");
-    if (current.name === "super_admin") {
-      throw new Error("The super_admin role cannot be renamed or edited.");
+    if (current.name === "super_admin" || current.name === "users") {
+      throw new Error(`The ${current.name} role cannot be renamed or edited.`);
     }
     if (this.repository.countRoleAssignments(roleId) > 0 && current.name !== name.trim()) {
       throw new Error("Assigned roles cannot be renamed while users have them.");
@@ -134,8 +134,8 @@ export class UserService {
     this.requireRoleManager(actorTelegramId);
     const role = this.repository.findRoleById(roleId);
     if (!role) throw new Error("Role not found.");
-    if (role.name === "super_admin") {
-      throw new Error("The super_admin role cannot be deleted.");
+    if (role.name === "super_admin" || role.name === "users") {
+      throw new Error(`The ${role.name} role cannot be deleted.`);
     }
     if (this.repository.countRoleAssignments(roleId) > 0) {
       throw new Error("Remove this role from all users before deleting it.");
@@ -207,7 +207,9 @@ export class UserService {
     this.requireRoleManager(actorTelegramId);
     const role = this.repository.findRoleById(roleId);
     if (!role) throw new Error("Role not found.");
-    if (role.name === "super_admin") throw new Error("Super-admin permissions cannot be changed.");
+    if (role.name === "super_admin" || role.name === "users") {
+      throw new Error(`The ${role.name} role permissions cannot be changed.`);
+    }
     const permission = this.repository.findPermissionById(permissionId);
     if (!permission) throw new Error("Permission not found.");
     if (permission.name === PERMISSIONS.ROLES_MANAGE && enabled) {
@@ -222,6 +224,9 @@ export class UserService {
     if (!role) throw new Error("Role not found.");
     if (role.name === "super_admin") {
       throw new Error("The super_admin role is assigned only through configured bootstrap.");
+    }
+    if (role.name === "users") {
+      throw new Error("The default users role is assigned automatically during registration.");
     }
     if (targetTelegramId === this.superAdminTelegramId || actorTelegramId === targetTelegramId) {
       throw new Error("The configured super administrator cannot change this role assignment.");
@@ -361,7 +366,7 @@ export class UserService {
       if (result.status !== "verified") {
         for (const roleId of this.repository.listUserRoles(targetTelegramId)) {
           const role = this.repository.findRoleById(roleId);
-          if (!role) continue;
+          if (!role || role.name === "users") continue;
           this.repository.setUserRole(targetTelegramId, roleId, false);
           this.repository.addRoleAuditEntry(
             actorTelegramId,

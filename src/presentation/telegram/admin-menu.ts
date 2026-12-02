@@ -7,6 +7,10 @@ import { isPrivateChat, notifyUser } from "./shared.js";
 
 const PAGE_SIZE = 5;
 
+export function isAssignableRoleName(roleName: string): boolean {
+  return roleName !== "super_admin" && roleName !== "users";
+}
+
 interface PendingCatalogInput {
   chatId: number;
   messageId: number;
@@ -229,13 +233,13 @@ async function showRoleDetail(context: Context, users: UserService, roleId: numb
           0,
           60,
         ),
-        role.name === "super_admin"
+        !isAssignableRoleName(role.name)
           ? "admin:roles:locked"
           : `admin:roleperm:${role.id}:${permission.id}`,
       )
       .row();
   }
-  if (role.name !== "super_admin") {
+  if (isAssignableRoleName(role.name)) {
     keyboard
       .text(t(language, "roleEdit"), `admin:roles:edit:${role.id}`)
       .text(t(language, "roleDelete"), `admin:roles:delete:${role.id}`)
@@ -453,7 +457,7 @@ async function showUserDetail(
       const assignedRoles = users.listAssignedRoles(context.from.id, telegramId);
       for (const role of users
         .listRoles(context.from.id)
-        .filter((item) => item.name !== "super_admin")) {
+        .filter((item) => isAssignableRoleName(item.name))) {
         const assigned = assignedRoles.includes(role.id);
         keyboard
           .text(
@@ -767,7 +771,7 @@ export function registerAdminMenu(
     const page = Number(context.match[3]);
     try {
       const role = users.findRole(context.from.id, roleId);
-      if (!role || role.name === "super_admin") throw new Error("Role cannot be assigned.");
+      if (!role || !isAssignableRoleName(role.name)) throw new Error("Role cannot be assigned.");
       const enabled = !users.listAssignedRoles(context.from.id, telegramId).includes(roleId);
       users.assignRole(context.from.id, telegramId, roleId);
       await notifyUser(

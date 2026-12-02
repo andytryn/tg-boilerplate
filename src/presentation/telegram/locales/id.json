@@ -107,7 +107,7 @@
   "onlyPrivate": "Bot ini hanya tersedia melalui chat pribadi.",
   "settingsPrivate": "Pengaturan hanya tersedia di chat pribadi.",
   "roleNotFound": "Peran tidak ditemukan.",
-  "roleLocked": "Izin admin utama tidak dapat diubah.",
+  "roleLocked": "Peran bawaan ini tidak dapat diubah.",
   "languageChanged": "Bahasa diubah.",
   "startupError": "Terjadi kesalahan saat mendaftarkan akun. Silakan coba lagi.",
   "actionDenied": "Akses ditolak atau tindakan gagal.",
@@ -127,10 +127,10 @@
   "notificationUnblock": "↩️ Blokir akun Anda telah dicabut. Akses akan tersedia setelah admin menyetujui kembali akun Anda.",
   "notificationRoleGrant": "✅ Peran {role} telah diberikan kepada akun Anda.",
   "notificationRoleRevoke": "ℹ️ Peran {role} telah dicabut dari akun Anda.",
-  "statusPendingMessage": "⏳ Menunggu Persetujuan\n\nPermintaan akunmu sudah tercatat. Akses akan tersedia setelah admin menyetujuinya.",
+  "statusPendingMessage": "⏳ Menunggu Persetujuan\n\nPermintaan akunmu sudah tercatat dan peran users telah diberikan. Fitur bot tersedia setelah admin menyetujui akunmu.",
   "statusRejectedMessage": "❌ Permintaan Belum Disetujui\n\nAdmin belum menyetujui permintaan akunmu. Hubungi admin jika perlu informasi lebih lanjut.",
   "statusBlockedMessage": "🚫 Akun Dinonaktifkan\n\nAkses bot untuk akun ini telah dinonaktifkan oleh admin.",
-  "statusVerifiedMessage": "✅ Akun Anda aktif.",
+  "statusVerifiedMessage": "✅ Akun Anda aktif. Kirim /start kembali untuk membuka fitur yang tersedia.",
   "blockPending": "🚫 Blokir",
   "blockAccount": "🚫 Blokir Akun"
 }
