@@ -41,8 +41,8 @@ test("formats the account approval notification as a friendly localized message"
 
 test("formats localized notifications for dynamically named roles", () => {
   assert.equal(
-    roleNotificationMessage("role_grant", "reviewer", "en"),
-    "✅ Role reviewer has been granted to your account.",
+    roleNotificationMessage("role_grant", "account_approver", "en"),
+    "✅ Role account_approver has been granted to your account.",
   );
   assert.equal(
     roleNotificationMessage("role_revoke", "content_editor", "id"),

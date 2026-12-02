@@ -6,7 +6,7 @@ import { applyMigrationFile, applyMigrations } from "./migration-runner.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 describe("SqliteUserRepository", () => {
-  it("removes legacy reviewer roles and seeds protected super_admin and users roles", () => {
+  it("removes legacy administrative roles and seeds protected super_admin and users roles", () => {
     const database = new Database(":memory:");
     database.pragma("foreign_keys = ON");
     database.exec(`
@@ -314,7 +314,7 @@ describe("SqliteUserRepository", () => {
     assert.equal(repository.getLanguage(200), "en");
     assert.equal(repository.listRoles().length, 2);
     const superAdminRole = repository.listRoles().find((role) => role.name === "super_admin");
-    const reviewerRole = repository.createRole("reviewer", "Review requests");
+    const approvalRole = repository.createRole("account_approver", "Review requests");
     const blockPermission = repository
       .listPermissions()
       .find((item) => item.name === "users:block");
@@ -326,17 +326,17 @@ describe("SqliteUserRepository", () => {
     assert.equal(repository.listPermissions().length, 5);
     assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
-    repository.setRolePermissionById(reviewerRole.id, blockPermission.id, true);
-    repository.setRolePermissionById(reviewerRole.id, verifyPermission.id, true);
+    repository.setRolePermissionById(approvalRole.id, blockPermission.id, true);
+    repository.setRolePermissionById(approvalRole.id, verifyPermission.id, true);
     assert.equal(
-      repository.findRoleById(reviewerRole.id)?.permissions.includes("users:block"),
+      repository.findRoleById(approvalRole.id)?.permissions.includes("users:block"),
       true,
     );
-    repository.setRolePermissionById(reviewerRole.id, blockPermission.id, false);
+    repository.setRolePermissionById(approvalRole.id, blockPermission.id, false);
     repository.setStatus(200, "verified");
-    repository.setUserRole(200, reviewerRole.id, true);
+    repository.setUserRole(200, approvalRole.id, true);
     assert.throws(
-      () => repository.setRolePermissionById(reviewerRole.id, panelPermission.id, false),
+      () => repository.setRolePermissionById(approvalRole.id, panelPermission.id, false),
       /retain permission/i,
     );
     assert.equal(repository.getTimeZone(100), "Asia/Jakarta");
@@ -361,10 +361,10 @@ describe("SqliteUserRepository", () => {
       1,
     );
     repository.setStatus(200, "pending");
-    repository.setUserRole(200, reviewerRole.id, false);
+    repository.setUserRole(200, approvalRole.id, false);
     assert.equal(repository.hasPermission(200, "verification:verify"), false);
     repository.setStatus(200, "verified");
-    repository.setUserRole(200, reviewerRole.id, true);
+    repository.setUserRole(200, approvalRole.id, true);
 
     repository.setStatus(200, "verified");
     assert.equal(repository.countPendingRequests(), 0);
