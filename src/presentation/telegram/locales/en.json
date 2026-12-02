@@ -110,7 +110,7 @@
   "verificationRequestTitle": "🔔 New Verification Request",
   "verificationRequestPrompt": "Choose an action to review this request.",
   "usernameUnavailable": "Not set",
-  "notificationVerify": "✅ Your account has been approved. Send /start to open the bot menu.",
+  "notificationVerify": "🎉 Congratulations, your account has been approved!\n\nYour account is now active and ready to use.\n\nSend /start to open the main menu.",
   "notificationReject": "❌ Your account request was not approved. Contact an administrator if you need more information.",
   "notificationUnverify": "⏳ Your account verification has been revoked and access suspended.",
   "notificationBlock": "🚫 Your bot access has been disabled by an administrator.",

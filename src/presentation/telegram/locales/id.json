@@ -110,7 +110,7 @@
   "verificationRequestTitle": "🔔 Permintaan Verifikasi Baru",
   "verificationRequestPrompt": "Pilih tindakan untuk meninjau permintaan ini.",
   "usernameUnavailable": "Tidak ada",
-  "notificationVerify": "✅ Akun Anda telah disetujui. Kirim /start untuk membuka menu bot.",
+  "notificationVerify": "🎉 Selamat, akunmu disetujui!\n\nAkunmu sekarang aktif dan siap digunakan.\n\nKirim /start untuk membuka menu utama.",
   "notificationReject": "❌ Permintaan akun Anda belum disetujui. Hubungi admin jika Anda memerlukan informasi lebih lanjut.",
   "notificationUnverify": "⏳ Persetujuan akun Anda telah dicabut dan akses ditangguhkan.",
   "notificationBlock": "🚫 Akses bot Anda telah dinonaktifkan oleh admin.",

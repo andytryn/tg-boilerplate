@@ -28,7 +28,7 @@ Model conversational input explicitly in the Telegram presentation layer and sco
 ## Telegram screen and InlineKeyboard conventions
 
 - Support Indonesian and English from the per-user language preference. Add every new user-facing string to both `locales/id.json` and `locales/en.json`, then access it through `t(language, key, variables)`.
-- Use concise screen titles, suitable emoji, the divider `━━━━━━━━━━━━━━━━━━━━`, and one short instruction.
+- Use concise titles, suitable emoji, clear spacing, and short instructions. Avoid decorative divider lines; keep messages easy to scan on mobile.
 - Use `InlineKeyboard` for settings, menus, paged lists, and confirmations. Namespace callbacks consistently, e.g. `settings:open`, `timezone:set:<zone>`, `admin:home`, `admin:pending:<page>`, and `admin:action:<action>:<id>:<status>:<page>`. Callback payloads are untrusted, compact, and contain no secrets.
 - Use `editMessageText` to navigate an existing inline screen and `reply` for command entry points and conversational prompts. Always answer callbacks with `answerCallbackQuery`, including denial/error paths.
 - Validate private chat, account status, and permissions in every callback. A hidden button is not access control. Route important decisions through `UserService`.
@@ -39,7 +39,9 @@ Model conversational input explicitly in the Telegram presentation layer and sco
 
 `/start` registers new accounts as `pending`, creates a verification request, and refreshes Telegram profile metadata. A rejected user can start again to create a fresh pending request; a blocked account remains blocked. Only the configured `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified and linked to the seeded `super_admin` role. Normal users do not receive admin permissions by default.
 
-Moderation and role management are performed through the authorized Admin Panel. Application service checks status and permissions for every state change; the configured super administrator cannot be moderated. Approve, reject, revoke verification, block, unblock, and role changes are audited. Unblocking returns an account to pending so fresh approval is required.
+Moderation and role management are performed through the authorized Admin Panel. Application service checks status and permissions for every state change; the configured super administrator cannot be moderated. Approve, reject, revoke verification, block, unblock, request deletion, and role changes are audited. Deleting a verification request removes only its pending request row; the account remains pending and can apply again through `/start`. Unblocking returns an account to pending so fresh approval is required.
+
+When an account is approved, send the user a localized, friendly confirmation with a clear next step to send `/start` and open the main menu.
 
 The private-chat-only Admin Panel groups paginated account lists under **Users** (active, pending, rejected, blocked). The super administrator can inspect roles and permissions and change moderator permissions, subject to safeguards in the application layer. Only the super administrator gets process controls. Restart restarts grammY long polling in the current process. Shutdown stops polling and closes SQLite; a process supervisor, if present, is responsible for restarting the process.
 
@@ -57,7 +59,7 @@ Scheduler instances are process-local and in-memory. Multiple bot replicas each 
 
 ## Initial database
 
-`db/migrations/20261202000000_initial_schema.sql` is the single SQL schema for accounts and verification requests, roles/permissions, per-user settings, and moderation/role audit tables. Existing databases receive the compatible `delete_request` audit action during startup without an additional SQL migration file; the original audit entries are preserved.
+`db/migrations/20261202000000_initial_schema.sql` is the single, sectioned SQL schema for migration bookkeeping, accounts and verification requests, roles/permissions, per-user settings, audit tables, indexes, and seeded role/permission data. Existing databases receive the compatible `delete_request` audit action during startup through `src/infrastructure/sqlite/schema-compatibility.ts`; existing audit entries are preserved.
 
 ## Running and checks
 

@@ -22,7 +22,7 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
-The initial schema is defined in the single SQL file at `db/migrations/20261202000000_initial_schema.sql`. Runtime database files are local and ignored by Git. Existing databases are upgraded automatically at startup to support delete-request audit entries.
+The initial schema is defined in the single, sectioned SQL file at `db/migrations/20261202000000_initial_schema.sql`. Runtime database files are local and ignored by Git. Existing databases are upgraded automatically by `src/infrastructure/sqlite/schema-compatibility.ts` to support delete-request audit entries while preserving existing audit history.
 
 ## Background jobs (scheduler / watcher)
 
@@ -90,6 +90,7 @@ Settings, user moderation, role management, and process controls are accessed th
 ## Built-in account and admin flow
 
 - `/start` registers new users with `pending` status or refreshes their profile. A rejected user who starts again creates a new pending verification request. A blocked user remains blocked. New and reopened verification requests notify verified reviewers by private message; inline Verify, Reject, Block, and Delete request buttons are shown only when the recipient has the corresponding permission. Delete request removes only the pending request, keeps the account pending, and allows the user to reapply with `/start`.
+- When a request is approved, the user receives a localized congratulatory message with clear next steps to send `/start` and open the main menu.
 - Only the exact account configured in `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with the `super_admin` role. Other users never receive admin privileges implicitly.
 - The verified user opens **Settings** from the `/start` inline keyboard. Settings include per-user time-zone and language choices; the time zone defaults to `Asia/Jakarta`. The time-zone menu offers common zones and a custom IANA time-zone input.
 - Authorized administrators can open **Admin Panel** from Settings. Account categories are grouped under **Users** with paginated lists and account details. The super administrator also has **Roles** and **Permissions** menus. Role details show permission state; permissions list their assigned roles. Moderation and role changes are audited.
@@ -98,7 +99,7 @@ Settings, user moderation, role management, and process controls are accessed th
 
 ## Telegram UI conventions
 
-1. Use a concise screen title, emoji section markers, the divider `━━━━━━━━━━━━━━━━━━━━`, and a short instruction. Localize every user-facing string in both JSON locale files.
+1. Use a concise title, clear section spacing, and a short instruction. Keep user-facing messages friendly and easy to scan; avoid decorative divider lines. Localize every user-facing string in both JSON locale files.
 2. Prefer `InlineKeyboard` callbacks for navigation and administrative actions. Keep callback data short and namespaced, for example `settings:open`, `timezone:set:<IANA-zone>`, `admin:home`, `admin:list:<status>:<page>`, and `admin:action:<action>:<id>:<status>:<page>`.
 3. Use `editMessageText(..., { reply_markup })` to navigate an existing screen and `reply` for command entry points or input prompts. Answer every callback with `answerCallbackQuery`, including denied and error cases.
 4. Re-check private-chat, account status, and permissions for every callback. Callback data is untrusted. Enforce business rules in `UserService`, not by hiding buttons.
@@ -140,8 +141,8 @@ tg-boilerplate/
 │   │   │   └── scheduler.spec.ts
 │   │   └── sqlite/
 │   │       ├── database.ts                     # SQLite connection and initial schema setup
-│   │       ├── schema-compatibility.ts          # Safe audit schema upgrade for existing databases
-│   │       ├── user-repository.ts               # SQLite persistence adapter
+│   │       ├── schema-compatibility.ts         # Safe audit schema upgrade for existing databases
+│   │       ├── user-repository.ts              # SQLite persistence adapter
 │   │       └── user-repository.spec.ts
 │   ├── presentation/
 │   │   └── telegram/
@@ -153,9 +154,11 @@ tg-boilerplate/
 │   │       ├── bot.ts                          # grammY bot and command wiring
 │   │       ├── i18n.ts                         # Typed translation lookup
 │   │       ├── settings-menu.ts                # User settings and input handling
-│   │       └── shared.ts                       # Shared Telegram helpers
+│   │       ├── shared.ts                       # Shared Telegram helpers
+│   │       └── shared.spec.ts                  # Shared Telegram formatting tests
 │   └── main.ts                                 # Composition root and process lifecycle
 ├── .env.example                                # Environment variable template
+├── .gitignore                                  # Local files and build artifacts
 ├── AGENT.md                                    # Instructions for coding agents
 ├── ARCHITECTURE.md                             # Layer boundaries and implementation rules
 ├── biome.json                                  # Lint and formatting configuration
