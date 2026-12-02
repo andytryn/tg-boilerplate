@@ -22,6 +22,10 @@ pnpm start     # run once
 pnpm check     # typecheck, tests, lint, formatting
 ```
 
+## Required tests for code changes
+
+Every change to production code must include or update a relevant `*.spec.ts` test, across all project layers: domain, application, infrastructure, presentation, configuration, and startup. This requirement applies to new features, bug fixes, refactors, and behavior changes; cover relevant success, failure, and boundary cases. Do not consider a code change complete until its spec and `pnpm check` pass. Database migration specs must run against SQLite and verify schema/data, safe reruns, and preservation of existing data during upgrades. Documentation-only changes do not require a spec.
+
 Database migrations live in `db/migrations/`, with exactly one SQL file per table, named `YYYYMMDDHHMMSS_create_<table_name>.sql` (for example, `20261202000001_create_users.sql`). A new table gets a new file. Any later `ALTER TABLE`, index, seed, or data change for an existing table must be appended to that table's file as a uniquely named `-- migration: <id>` section; do not make another SQL file for an existing table's changes. Never edit or remove an applied section. The runner records each file/section ID in `schema_migrations` and applies it once transactionally, so existing databases are upgraded without losing data. Runtime database files are local and ignored by Git.
 
 ## Background jobs (scheduler / watcher)
