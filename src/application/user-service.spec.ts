@@ -26,7 +26,16 @@ class MemoryUserRepository implements UserRepository {
       description: "Full access",
       permissions: Object.values(PERMISSIONS),
     },
-    { id: 2, name: "users", description: "Default users", permissions: [] },
+    {
+      id: 2,
+      name: "users",
+      description: "Default users",
+      permissions: [
+        PERMISSIONS.MENU_SETTINGS_PANEL,
+        PERMISSIONS.MENU_TIMEZONE,
+        PERMISSIONS.MENU_LANGUAGE,
+      ],
+    },
   ];
   private readonly customPermissions: PermissionDefinition[] = [];
   private readonly assignedRoles = new Map<number, Set<number>>();
@@ -342,8 +351,23 @@ describe("UserService", () => {
     assert.deepEqual(service.listAssignedRoles(100, 200), [2]);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_READ), false);
     assert.equal(service.listRoles(100).find((role) => role.id === 2)?.name, "users");
-    assert.throws(() => service.setLanguage(200, "en"), /verified users/i);
+    assert.equal(service.canAccessSettingsMenu(200), false);
+    assert.equal(service.canAccessTimeZoneMenu(200), false);
+    assert.equal(service.canAccessLanguageMenu(200), false);
+    assert.equal(service.canAccessAdminPanel(200), false);
     service.moderate(100, 200, "verify");
+    assert.equal(service.canAccessSettingsMenu(200), true);
+    assert.equal(service.canAccessTimeZoneMenu(200), true);
+    assert.equal(service.canAccessLanguageMenu(200), true);
+    assert.equal(service.canAccessAdminPanel(200), false);
+    assert.equal(service.canAccessUserMenu(200), false);
+    assert.equal(service.canAccessRoleMenu(200), false);
+    assert.equal(service.canAccessPermissionMenu(200), false);
+    assert.equal(service.canAccessBotMenu(200), false);
+    assert.equal(service.canRestartBot(200), false);
+    assert.equal(service.canShutdownBot(200), false);
+    assert.equal(service.setLanguage(200, "en"), "en");
+    assert.equal(service.setTimeZone(200, "America/New_York"), "America/New_York");
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_READ), false);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), false);
     assert.deepEqual(service.listAssignedRoles(100, 200), [2]);
@@ -642,10 +666,10 @@ describe("UserService", () => {
     service.assignRole(100, 200, languageRole.id);
     assert.equal(service.canAccessSettingsMenu(200), true);
     assert.equal(service.canAccessLanguageMenu(200), true);
-    assert.equal(service.canAccessTimeZoneMenu(200), false);
+    assert.equal(service.canAccessTimeZoneMenu(200), true);
     assert.equal(service.canAccessAdminPanel(200), false);
-    assert.equal(service.hasPermission(200, PERMISSIONS.MENU_TIMEZONE), false);
-    assert.throws(() => service.setTimeZone(200, "UTC"), /permission/i);
+    assert.equal(service.hasPermission(200, PERMISSIONS.MENU_TIMEZONE), true);
+    assert.equal(service.setTimeZone(200, "America/New_York"), "America/New_York");
     assert.equal(service.setLanguage(200, "en"), "en");
 
     const settingsOnlyRole = service.createRole(100, "settings_panel", "Open settings");
@@ -654,9 +678,9 @@ describe("UserService", () => {
     service.moderate(100, 300, "verify");
     service.assignRole(100, 300, settingsOnlyRole.id);
     assert.equal(service.canAccessSettingsMenu(300), true);
-    assert.equal(service.canAccessTimeZoneMenu(300), false);
-    assert.equal(service.canAccessLanguageMenu(300), false);
-    assert.throws(() => service.setLanguage(300, "en"), /permission/i);
+    assert.equal(service.canAccessTimeZoneMenu(300), true);
+    assert.equal(service.canAccessLanguageMenu(300), true);
+    assert.equal(service.setLanguage(300, "en"), "en");
 
     const languagePermissionId = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)

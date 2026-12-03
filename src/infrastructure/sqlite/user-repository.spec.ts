@@ -35,16 +35,16 @@ describe("SqliteUserRepository", () => {
       INSERT INTO permissions VALUES
         (1, 'verification:read', 'View requests'),
         (2, 'verification:verify', 'Verify accounts'),
-        (3, 'verification:reject', 'Reject accounts');
+        (3, 'verification:reject', 'Reject accounts'),
+        (4, 'settings:panel', 'Open settings'),
+        (5, 'settings:timezone', 'Change time zone'),
+        (6, 'settings:language', 'Change language');
       INSERT INTO user_roles VALUES (200, 2), (200, 3);
       INSERT INTO role_permissions VALUES (2, 1), (2, 2), (2, 3), (3, 1), (3, 2), (3, 3);
       INSERT INTO schema_migrations (version) VALUES
         ('20261202000003_create_roles:001-create-table'),
         ('20261202000003_create_roles:002-seed-default-roles'),
-        ('20261202000003_create_roles:003-rename-moderator-to-reviewer'),
-        ('20261202000006_create_role_permissions:001-create-table'),
-        ('20261202000006_create_role_permissions:002-seed-default-role-permissions'),
-        ('20261202000006_create_role_permissions:003-seed-reviewer-role-permissions');
+        ('20261202000003_create_roles:003-rename-moderator-to-reviewer');
     `);
 
     applyMigrationFile(database, resolve("db/migrations/20261202000003_create_roles.sql"));
@@ -65,18 +65,35 @@ describe("SqliteUserRepository", () => {
     const usersRole = repository.listRoles().find((role) => role.name === "users");
     assert.ok(usersRole);
     assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
+    assert.deepEqual(usersRole.permissions, [
+      "settings:language",
+      "settings:panel",
+      "settings:timezone",
+    ]);
     assert.deepEqual(
       repository.listRoles().map((role) => role.name),
       ["super_admin", "users"],
     );
-    const permission = repository.listPermissions()[0];
-    assert.ok(permission);
+    const permission = repository
+      .listPermissions()
+      .find((item) => item.name === "verification:read");
+    const settingsPanelPermission = repository
+      .listPermissions()
+      .find((item) => item.name === "settings:panel");
+    assert.ok(permission && settingsPanelPermission);
     assert.throws(
       () =>
         database
           .prepare("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)")
           .run(usersRole.id, permission.id),
-      /users role cannot receive permissions/i,
+      /users role cannot receive this permission/i,
+    );
+    assert.throws(
+      () =>
+        database
+          .prepare("DELETE FROM role_permissions WHERE role_id = ? AND permission_id = ?")
+          .run(usersRole.id, settingsPanelPermission.id),
+      /users role permissions cannot be changed/i,
     );
     assert.throws(
       () =>
@@ -95,11 +112,11 @@ describe("SqliteUserRepository", () => {
           .prepare(
             `SELECT COUNT(*) AS count FROM role_permissions
              JOIN roles ON roles.id = role_permissions.role_id
-             WHERE roles.name <> 'super_admin'`,
+             WHERE roles.name = 'users'`,
           )
           .get() as { count: number }
       ).count,
-      0,
+      3,
     );
     database.close();
   });
@@ -301,6 +318,14 @@ describe("SqliteUserRepository", () => {
     assert.equal(repository.hasPermission(100, "verification:read"), true);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
     assert.equal(repository.hasPermission(200, "verification:verify"), false);
+    assert.equal(repository.hasPermission(200, "settings:panel"), true);
+    repository.setStatus(200, "verified");
+    assert.equal(repository.hasPermission(200, "settings:panel"), true);
+    assert.equal(repository.hasPermission(200, "settings:timezone"), true);
+    assert.equal(repository.hasPermission(200, "settings:language"), true);
+    assert.equal(repository.hasPermission(200, "admin:panel"), false);
+    assert.equal(repository.hasPermission(200, "admin:users"), false);
+    repository.setStatus(200, "pending");
     const panelPermission = repository
       .listPermissions()
       .find((permission) => permission.name === "verification:read");

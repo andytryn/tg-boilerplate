@@ -79,3 +79,37 @@ WHEN (SELECT name FROM roles WHERE id = NEW.role_id) = 'users'
 BEGIN
   SELECT RAISE(ABORT, 'The users role cannot receive permissions.');
 END;
+
+-- migration: 009-grant-users-settings-access
+DROP TRIGGER IF EXISTS protect_users_role_permissions_insert;
+DROP TRIGGER IF EXISTS protect_users_role_permissions_update;
+
+CREATE TRIGGER protect_users_role_permissions_insert
+BEFORE INSERT ON role_permissions
+WHEN (SELECT name FROM roles WHERE id = NEW.role_id) = 'users'
+  AND (SELECT name FROM permissions WHERE id = NEW.permission_id) NOT IN (
+    'settings:panel', 'settings:timezone', 'settings:language'
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'The users role cannot receive this permission.');
+END;
+
+CREATE TRIGGER protect_users_role_permissions_update
+BEFORE UPDATE ON role_permissions
+WHEN (SELECT name FROM roles WHERE id = NEW.role_id) = 'users'
+BEGIN
+  SELECT RAISE(ABORT, 'The users role permissions cannot be changed.');
+END;
+
+CREATE TRIGGER IF NOT EXISTS protect_users_role_permissions_delete
+BEFORE DELETE ON role_permissions
+WHEN (SELECT name FROM roles WHERE id = OLD.role_id) = 'users'
+BEGIN
+  SELECT RAISE(ABORT, 'The users role permissions cannot be changed.');
+END;
+
+INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+SELECT roles.id, permissions.id
+FROM roles CROSS JOIN permissions
+WHERE roles.name = 'users'
+  AND permissions.name IN ('settings:panel', 'settings:timezone', 'settings:language');
