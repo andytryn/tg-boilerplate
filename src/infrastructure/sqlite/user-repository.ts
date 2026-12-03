@@ -11,6 +11,7 @@ import type {
   UserStatus,
 } from "../../domain/user.js";
 import { SqliteRoleRepository } from "./role-repository.js";
+import { SqliteUserSettingsRepository } from "./user-settings-repository.js";
 
 interface UserRow {
   telegram_id: number;
@@ -38,9 +39,11 @@ function toUser(row: UserRow | undefined): User | null {
 
 export class SqliteUserRepository implements UserRepository {
   private readonly roles: SqliteRoleRepository;
+  private readonly settings: SqliteUserSettingsRepository;
 
   constructor(private readonly database: Database.Database) {
     this.roles = new SqliteRoleRepository(database);
+    this.settings = new SqliteUserSettingsRepository(database);
   }
 
   findByTelegramId(telegramId: number): User | null {
@@ -157,21 +160,11 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   getLanguage(telegramId: number): Language {
-    const row = this.database
-      .prepare("SELECT value FROM user_settings WHERE telegram_id = ? AND key = 'language'")
-      .get(telegramId) as { value: string } | undefined;
-    return row?.value === "en" ? "en" : "id";
+    return this.settings.getLanguage(telegramId);
   }
 
   setLanguage(telegramId: number, language: Language): void {
-    this.database
-      .prepare(
-        `INSERT INTO user_settings (telegram_id, key, value) VALUES (?, 'language', ?)
-         ON CONFLICT(telegram_id, key) DO UPDATE SET
-           value = excluded.value,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-      )
-      .run(telegramId, language);
+    this.settings.setLanguage(telegramId, language);
   }
 
   register(input: {
@@ -358,23 +351,11 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   getTimeZone(telegramId: number): string {
-    const row = this.database
-      .prepare(
-        "SELECT value FROM user_settings WHERE telegram_id = ? AND key = 'display_time_zone'",
-      )
-      .get(telegramId) as { value: string } | undefined;
-    return row?.value ?? "Asia/Jakarta";
+    return this.settings.getTimeZone(telegramId);
   }
 
   setTimeZone(telegramId: number, timeZone: string): void {
-    this.database
-      .prepare(
-        `INSERT INTO user_settings (telegram_id, key, value) VALUES (?, 'display_time_zone', ?)
-         ON CONFLICT(telegram_id, key) DO UPDATE SET
-           value = excluded.value,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-      )
-      .run(telegramId, timeZone);
+    this.settings.setTimeZone(telegramId, timeZone);
   }
 
   addRoleAuditEntry(

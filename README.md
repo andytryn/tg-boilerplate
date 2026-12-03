@@ -95,7 +95,7 @@ pnpm check     # typecheck, tests, lint, formatting
 ## Architecture and clean-code conventions
 
 - Keep the existing domain/application/infrastructure/presentation layers and let dependencies point inward. Presentation calls application services; application depends on domain types and ports; infrastructure implements those ports; `src/main.ts` wires concrete components. Keep the domain independent of grammY, SQLite, environment configuration, and logging.
-- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior. Admin and Settings presentation are grouped by feature under `src/presentation/telegram/admin/` and `src/presentation/telegram/settings/`; keep `admin-menu.ts` and `settings-menu.ts` as compatibility facades, handler wiring in each feature's `index.ts`, and authorization/state transitions in application services.
+- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior. Admin and Settings presentation are grouped by feature under `src/presentation/telegram/admin/` and `src/presentation/telegram/settings/`; keep `admin-menu.ts` and `settings-menu.ts` as compatibility facades, handler wiring in each feature's `index.ts`, and authorization/state transitions in application services. SQLite language/time-zone preferences live in `SqliteUserSettingsRepository` composed by `SqliteUserRepository`; Telegram notification delivery and pure formatting helpers live in `notifications.ts` and `telegram-formatting.ts`, with `shared.ts` retaining compatibility exports.
 - Use `camelCase` in TypeScript and `snake_case` for SQLite names. Map SQLite rows into domain/application types in repository adapters. Keep Telegram IDs numeric, validate callback/update data at runtime, and never rely on a type assertion as validation.
 - Persist timestamps as UTC ISO-8601. Apply a user's time zone only for display. Represent nullable persisted values consistently as `null` in domain-facing types.
 - Parameterize SQL values and use SQLite transactions for atomic multi-step writes. Enforce authorization and state transitions in application services. Keep translations synchronized across Indonesian and English locale files and use the typed i18n helper.
@@ -240,6 +240,8 @@ tg-boilerplate/
 │   │       ├── migration-runner.spec.ts         # Tests migration apply, upgrade, rollback, and rerun behavior
 │   │       ├── role-repository.ts               # SQLite roles, permissions, and assignment adapter
 │   │       ├── role-repository.spec.ts          # Role adapter protection and assignment tests
+│   │       ├── user-settings-repository.ts      # Language and time-zone preference adapter
+│   │       ├── user-settings-repository.spec.ts  # Preference defaults, persistence, and normalization
 │   │       ├── user-repository.ts               # Account adapter and UserRepository facade
 │   │       └── user-repository.spec.ts           # Account persistence and legacy migration tests
 │   ├── presentation/
@@ -280,7 +282,10 @@ tg-boilerplate/
 │   │       │   └── timezone-input.ts           # User-scoped custom time-zone input flow
 │   │       ├── settings-menu.ts                # Compatibility facade for Settings exports
 │   │       ├── settings-menu.spec.ts            # Settings menus and permission visibility tests
-│   │       ├── shared.ts                       # Shared Telegram helpers
+│   │       ├── notifications.ts                # Verification and account notification delivery
+│   │       ├── notifications.spec.ts            # Reviewer permissions and localized notification tests
+│   │       ├── telegram-formatting.ts           # Telegram-safe HTML and account-row formatting
+│   │       ├── shared.ts                       # Compatibility exports and common Telegram helpers
 │   │       └── shared.spec.ts                  # Shared Telegram formatting tests
 │   └── main.ts                                 # Composition root and process lifecycle
 ├── .env.example                                # Environment variable template
