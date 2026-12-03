@@ -268,7 +268,7 @@ async function showRoleDetail(context: Context, users: UserService, roleId: numb
   }
   keyboard.text(t(language, "back"), "admin:roles");
   addMainMenuButton(keyboard, language);
-  const count = users.countRoleMembers(context.from.id, role.id);
+  const count = users.countRoleMembers(context.from.id, role.id, PERMISSIONS.MENU_ROLE_DETAIL);
   await context.editMessageText(
     t(language, "roleDetail", {
       role: role.name,

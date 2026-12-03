@@ -569,6 +569,10 @@ describe("UserService", () => {
     assert.equal(service.canAccessRoleDetail(100), false);
     assert.throws(() => service.findRole(100, 1, PERMISSIONS.MENU_ROLE_DETAIL), /permission/i);
     assert.throws(() => service.setRolePermissionById(100, 3, 1, true), /permission/i);
+    assert.throws(
+      () => service.countRoleMembers(100, 1, PERMISSIONS.MENU_ROLE_DETAIL),
+      /permission/i,
+    );
 
     repository.removeRolePermission("super_admin", PERMISSIONS.MENU_PERMISSION_DETAIL);
     assert.equal(service.canAccessPermissionDetail(100), false);
@@ -576,7 +580,13 @@ describe("UserService", () => {
       () => service.findPermission(100, 1, PERMISSIONS.MENU_PERMISSION_DETAIL),
       /permission/i,
     );
+    assert.throws(
+      () => service.listPermissions(100, PERMISSIONS.MENU_PERMISSION_DETAIL),
+      /permission/i,
+    );
 
+    const editableRole = service.createRole(100, "editable_role", "Editable role");
+    const editablePermission = service.createPermission(100, "content:view", "View content");
     repository.removeRolePermission("super_admin", PERMISSIONS.MENU_ROLE_INPUT);
     repository.removeRolePermission("super_admin", PERMISSIONS.MENU_PERMISSION_INPUT);
     assert.throws(() => service.createRole(100, "support_agent", "Support"), /permission/i);
@@ -584,6 +594,16 @@ describe("UserService", () => {
       () => service.createPermission(100, "content:edit", "Edit content"),
       /permission/i,
     );
+    assert.throws(
+      () => service.updateRole(100, editableRole.id, "renamed_role", "Updated"),
+      /permission/i,
+    );
+    assert.throws(() => service.deleteRole(100, editableRole.id), /permission/i);
+    assert.throws(
+      () => service.updatePermission(100, editablePermission.id, "content:read", "Read"),
+      /permission/i,
+    );
+    assert.throws(() => service.deletePermission(100, editablePermission.id), /permission/i);
   });
 
   it("lists roles and permissions and controls role permission changes by database ID", () => {
