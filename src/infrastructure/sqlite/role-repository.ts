@@ -157,23 +157,14 @@ export class SqliteRoleRepository {
         throw new Error("Role management is restricted to the configured super administrator.");
       }
       if (!enabled && permission.name === "verification:read") {
-        const assignedUsers = this.database
+        const assignedVerifiedUser = this.database
           .prepare(
-            `SELECT user_roles.telegram_id FROM user_roles
+            `SELECT 1 FROM user_roles
              JOIN users USING (telegram_id)
-             WHERE user_roles.role_id = ? AND users.status = 'verified'`,
+             WHERE user_roles.role_id = ? AND users.status = 'verified' LIMIT 1`,
           )
-          .all(roleId) as { telegram_id: number }[];
-        const hasAlternativeAccess = this.database.prepare(
-          `SELECT 1 FROM user_roles AS assigned
-           JOIN role_permissions USING (role_id)
-           JOIN permissions ON permissions.id = role_permissions.permission_id
-           WHERE assigned.telegram_id = ? AND permissions.name = 'verification:read'
-             AND assigned.role_id <> ? LIMIT 1`,
-        );
-        if (
-          assignedUsers.some(({ telegram_id }) => !hasAlternativeAccess.get(telegram_id, roleId))
-        ) {
+          .get(roleId);
+        if (assignedVerifiedUser) {
           throw new Error("Assigned users must retain permission to view Admin Panel.");
         }
       }
@@ -202,15 +193,31 @@ export class SqliteRoleRepository {
       if (role.name === "users") {
         throw new Error("The default users role is assigned automatically during registration.");
       }
-      const user = this.database
-        .prepare("SELECT status FROM users WHERE telegram_id = ?")
-        .get(telegramId) as { status: UserStatus } | undefined;
-      if (user?.status !== "verified") {
-        throw new Error("Only verified accounts can receive a role.");
-      }
-      this.database
-        .prepare("INSERT OR IGNORE INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
-        .run(telegramId, roleId);
+      const transaction = this.database.transaction(() => {
+        const user = this.database
+          .prepare(
+            `SELECT users.status,
+                    EXISTS (
+                      SELECT 1 FROM user_roles
+                      JOIN roles ON roles.id = user_roles.role_id
+                      WHERE user_roles.telegram_id = users.telegram_id
+                        AND roles.name = 'super_admin'
+                    ) AS is_super_admin
+             FROM users WHERE users.telegram_id = ?`,
+          )
+          .get(telegramId) as { status: UserStatus; is_super_admin: number } | undefined;
+        if (user?.status !== "verified") {
+          throw new Error("Only verified accounts can receive a role.");
+        }
+        if (user.is_super_admin) {
+          throw new Error("The configured super administrator role cannot be changed.");
+        }
+        this.database.prepare("DELETE FROM user_roles WHERE telegram_id = ?").run(telegramId);
+        this.database
+          .prepare("INSERT INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
+          .run(telegramId, roleId);
+      });
+      transaction();
       return;
     }
     const transaction = this.database.transaction(() => {
@@ -220,31 +227,41 @@ export class SqliteRoleRepository {
       if (!role) throw new Error("Role not found.");
       if (role.name === "users")
         throw new Error("The users role cannot be removed from an account.");
+      if (role.name === "super_admin") {
+        throw new Error("The super_admin role can only be removed through configured bootstrap.");
+      }
       const user = this.database
-        .prepare("SELECT status FROM users WHERE telegram_id = ?")
-        .get(telegramId) as { status: UserStatus } | undefined;
-      const hasAlternativeAccess = this.database
         .prepare(
-          `SELECT 1 FROM user_roles AS assigned
-         JOIN role_permissions USING (role_id)
-         JOIN permissions ON permissions.id = role_permissions.permission_id
-         WHERE assigned.telegram_id = ? AND permissions.name = 'verification:read'
-           AND assigned.role_id <> ? LIMIT 1`,
+          `SELECT EXISTS (
+             SELECT 1 FROM user_roles
+             JOIN roles ON roles.id = user_roles.role_id
+             WHERE user_roles.telegram_id = users.telegram_id
+               AND roles.name = 'super_admin'
+           ) AS is_super_admin
+           FROM users WHERE users.telegram_id = ?`,
         )
-        .get(telegramId, roleId);
-      const hasPanelAccess = this.database
-        .prepare(
-          `SELECT 1 FROM role_permissions
-         JOIN permissions ON permissions.id = role_permissions.permission_id
-         WHERE role_permissions.role_id = ? AND permissions.name = 'verification:read' LIMIT 1`,
-        )
-        .get(roleId);
-      if (user?.status === "verified" && hasPanelAccess && !hasAlternativeAccess) {
-        throw new Error("Assign another role with Admin Panel access before revoking this role.");
+        .get(telegramId) as { is_super_admin: number } | undefined;
+      if (!user) throw new Error("User not found.");
+      if (user.is_super_admin) {
+        throw new Error("The configured super administrator role cannot be changed.");
       }
       this.database
         .prepare("DELETE FROM user_roles WHERE telegram_id = ? AND role_id = ?")
         .run(telegramId, roleId);
+      const remainingRoles = this.database
+        .prepare("SELECT 1 FROM user_roles WHERE telegram_id = ? LIMIT 1")
+        .get(telegramId);
+      if (!remainingRoles) {
+        const defaultRole = this.database
+          .prepare("SELECT id FROM roles WHERE name = 'users'")
+          .get() as { id: number } | undefined;
+        if (!defaultRole) {
+          throw new Error("The default users role is missing from the initial schema.");
+        }
+        this.database
+          .prepare("INSERT INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
+          .run(telegramId, defaultRole.id);
+      }
     });
     transaction();
   }

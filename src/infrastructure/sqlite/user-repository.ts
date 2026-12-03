@@ -222,16 +222,12 @@ export class SqliteUserRepository implements UserRepository {
         .get() as { id: number } | undefined;
       if (!defaultRole)
         throw new Error("The default users role is missing from the initial schema.");
-      const hasSuperAdminRole = Boolean(
+      const hasAssignedRole = Boolean(
         this.database
-          .prepare(
-            `SELECT 1 FROM user_roles
-             JOIN roles ON roles.id = user_roles.role_id
-             WHERE user_roles.telegram_id = ? AND roles.name = 'super_admin'`,
-          )
+          .prepare("SELECT 1 FROM user_roles WHERE telegram_id = ? LIMIT 1")
           .get(input.telegramId),
       );
-      if (!hasSuperAdminRole) {
+      if (!hasAssignedRole) {
         this.database
           .prepare("INSERT OR IGNORE INTO user_roles (telegram_id, role_id) VALUES (?, ?)")
           .run(input.telegramId, defaultRole.id);

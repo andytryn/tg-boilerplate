@@ -329,21 +329,25 @@ export class UserCatalogService {
           permission === PERMISSIONS.VERIFICATION_REJECT ||
           permission === PERMISSIONS.USERS_BLOCK ||
           permission === PERMISSIONS.MENU_USERS,
-      )
+      ) &&
+      !role.permissions.includes(PERMISSIONS.VERIFICATION_READ)
     ) {
-      const assignedRoleIds = this.repository.listUserRoles(targetTelegramId);
-      const hasPanelAccess = this.repository
-        .listRoles()
-        .some(
-          (assignedRole) =>
-            assignedRoleIds.includes(assignedRole.id) &&
-            assignedRole.permissions.includes(PERMISSIONS.VERIFICATION_READ),
-        );
-      if (!hasPanelAccess && !role.permissions.includes(PERMISSIONS.VERIFICATION_READ)) {
-        throw new Error("Assign a role with Admin Panel access before assigning this role.");
-      }
+      throw new Error("Assign a role with Admin Panel access before assigning this role.");
     }
     this.repository.setUserRole(targetTelegramId, roleId, enabled);
+    if (enabled) {
+      for (const previousRoleId of currentRoles) {
+        const previousRole = this.repository.findRoleById(previousRoleId);
+        if (previousRole && previousRole.name !== "users") {
+          this.repository.addRoleAuditEntry(
+            actorTelegramId,
+            targetTelegramId,
+            "role_revoke",
+            previousRole.name,
+          );
+        }
+      }
+    }
     this.repository.addRoleAuditEntry(
       actorTelegramId,
       targetTelegramId,

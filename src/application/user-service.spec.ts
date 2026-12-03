@@ -187,11 +187,40 @@ class MemoryUserRepository implements UserRepository {
   setUserRole(telegramId: number, roleId: number, enabled: boolean): void {
     const roles = this.assignedRoles.get(telegramId) ?? new Set<number>();
     const role = this.findRoleById(roleId);
-    if (role?.name === "users" && !enabled) {
+    if (!role) throw new Error("Role not found.");
+    if (enabled) {
+      if (role.name === "super_admin") {
+        throw new Error("The super_admin role is assigned only through configured bootstrap.");
+      }
+      if (role.name === "users") {
+        throw new Error("The default users role is assigned automatically during registration.");
+      }
+      if (this.users.get(telegramId)?.status !== "verified") {
+        throw new Error("Only verified accounts can receive a role.");
+      }
+      if (
+        [...roles].some(
+          (assignedRoleId) => this.findRoleById(assignedRoleId)?.name === "super_admin",
+        )
+      ) {
+        throw new Error("The configured super administrator role cannot be changed.");
+      }
+      this.assignedRoles.set(telegramId, new Set([roleId]));
+      return;
+    }
+    if (role.name === "users") {
       throw new Error("The users role cannot be removed from an account.");
     }
-    if (enabled) roles.add(roleId);
-    else roles.delete(roleId);
+    if (role.name === "super_admin") {
+      throw new Error("The super_admin role can only be removed through configured bootstrap.");
+    }
+    if (
+      [...roles].some((assignedRoleId) => this.findRoleById(assignedRoleId)?.name === "super_admin")
+    ) {
+      throw new Error("The configured super administrator role cannot be changed.");
+    }
+    roles.delete(roleId);
+    if (roles.size === 0) roles.add(2);
     this.assignedRoles.set(telegramId, roles);
   }
 
@@ -463,7 +492,7 @@ describe("UserService", () => {
     service.setRolePermissionById(100, accountApprover.id, readPermission.id, true);
     service.assignRole(100, 200, accountApprover.id);
     assert.equal(service.hasPermission(200, PERMISSIONS.VERIFICATION_VERIFY), true);
-    assert.deepEqual(service.listAssignedRoles(100, 200), [2, accountApprover.id]);
+    assert.deepEqual(service.listAssignedRoles(100, 200), [accountApprover.id]);
     assert.deepEqual(repository.audit, ["verify:200", "role_grant:200:account_approver:100"]);
     assert.throws(() => service.assignRole(200, 300, accountApprover.id), /permission/i);
     assert.throws(() => service.assignRole(100, 300, accountApprover.id), /verified accounts/i);
@@ -664,7 +693,7 @@ describe("UserService", () => {
     service.setRolePermissionById(100, role.id, panelPermission.id, true);
     assert.equal(service.findRole(100, role.id)?.permissions.includes(permission.name), true);
     service.assignRole(100, member.telegramId, role.id);
-    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [2, role.id]);
+    assert.deepEqual(service.listAssignedRoles(100, member.telegramId), [role.id]);
     assert.throws(() => service.deleteRole(100, role.id), /remove this role/i);
     assert.throws(
       () => service.updateRole(100, role.id, "renamed_role", "Description"),
@@ -741,15 +770,21 @@ describe("UserService", () => {
     const languagePermission = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((permission) => permission.name === PERMISSIONS.MENU_LANGUAGE);
+    const timeZonePermission = service
+      .listPermissions(100, PERMISSIONS.MENU_ROLES)
+      .find((permission) => permission.name === PERMISSIONS.MENU_TIMEZONE);
     const settingsMenuPermission = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((permission) => permission.name === PERMISSIONS.MENU_SETTINGS_PANEL);
     const panelPermission = service
       .listPermissions(100, PERMISSIONS.MENU_ROLES)
       .find((permission) => permission.name === PERMISSIONS.VERIFICATION_READ);
-    assert.ok(languagePermission && settingsMenuPermission && panelPermission);
+    assert.ok(
+      languagePermission && timeZonePermission && settingsMenuPermission && panelPermission,
+    );
     const languageRole = service.createRole(100, "language_manager", "Manage language settings");
     service.setRolePermissionById(100, languageRole.id, languagePermission.id, true);
+    service.setRolePermissionById(100, languageRole.id, timeZonePermission.id, true);
     service.setRolePermissionById(100, languageRole.id, settingsMenuPermission.id, true);
     service.setRolePermissionById(100, languageRole.id, panelPermission.id, true);
     service.moderate(100, 200, "verify");
@@ -766,9 +801,10 @@ describe("UserService", () => {
     service.setRolePermissionById(100, settingsOnlyRole.id, settingsMenuPermission.id, true);
     register(service, 300, "Settings user");
     service.moderate(100, 300, "verify");
+    service.setRolePermissionById(100, settingsOnlyRole.id, languagePermission.id, true);
     service.assignRole(100, 300, settingsOnlyRole.id);
     assert.equal(service.canAccessSettingsMenu(300), true);
-    assert.equal(service.canAccessTimeZoneMenu(300), true);
+    assert.equal(service.canAccessTimeZoneMenu(300), false);
     assert.equal(service.canAccessLanguageMenu(300), true);
     assert.equal(service.setLanguage(300, "en"), "en");
 

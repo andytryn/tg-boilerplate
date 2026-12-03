@@ -129,6 +129,6 @@ test("lists and assigns a custom moderator role through the real application and
     )?.text,
     "✅ moderator",
   );
-  assert.deepEqual(users.listAssignedRoles(100, 200), [2, moderator.id]);
+  assert.deepEqual(users.listAssignedRoles(100, 200), [moderator.id]);
   database.close();
 });

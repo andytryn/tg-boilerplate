@@ -237,7 +237,7 @@ describe("SqliteUserRepository", () => {
         ?.permissions.includes(permission.name),
       true,
     );
-    assert.deepEqual(repository.listUserRoles(200), [usersRole.id, role.id]);
+    assert.deepEqual(repository.listUserRoles(200), [role.id]);
     assert.equal(repository.countRoleAssignments(role.id), 1);
     assert.throws(() => repository.deleteRole(role.id), /remove this role from all users/i);
     assert.throws(
@@ -245,6 +245,8 @@ describe("SqliteUserRepository", () => {
       /retain permission/i,
     );
     repository.setStatus(200, "pending");
+    assert.doesNotThrow(() => repository.setUserRole(200, role.id, false));
+    assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.doesNotThrow(() => repository.setUserRole(200, role.id, false));
     assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(
