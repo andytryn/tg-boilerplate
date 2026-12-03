@@ -4,6 +4,7 @@ import { PERMISSIONS, type AuditAction, type Language, type User } from "../../d
 import { logger } from "../../infrastructure/logging/logger.js";
 import { t } from "./i18n.js";
 import { escapeHtml, formatAlignedAccountRows } from "./telegram-formatting.js";
+import { safeTelegramErrorDetails } from "./telegram-error.js";
 
 export async function notifyVerificationReviewers(
   context: Context,
@@ -56,7 +57,7 @@ export async function notifyVerificationReviewers(
           logger.warn("Could not notify verification reviewer", {
             reviewerId,
             telegramId: user.telegramId,
-            error: error instanceof Error ? error.message : String(error),
+            ...safeTelegramErrorDetails(error),
           });
         });
     }),
@@ -95,7 +96,7 @@ export async function notifyUser(
     logger.warn("Could not notify Telegram user", {
       telegramId,
       action,
-      error: error instanceof Error ? error.message : String(error),
+      ...safeTelegramErrorDetails(error),
     });
   });
 }

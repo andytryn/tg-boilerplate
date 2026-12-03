@@ -5,6 +5,7 @@ import { t } from "./i18n.js";
 import { logger } from "../../infrastructure/logging/logger.js";
 import { registerAdminMenu } from "./admin-menu.js";
 import { isPrivateChat, notifyVerificationReviewers, statusMessage } from "./shared.js";
+import { safeTelegramErrorDetails } from "./telegram-error.js";
 import { cancelPendingInput, registerSettingsMenu } from "./settings-menu.js";
 
 export function mainMenuKeyboard(
@@ -43,7 +44,7 @@ export function createTelegramBot(
       } catch (error) {
         logger.warn("Could not refresh Telegram profile", {
           telegramId: context.from.id,
-          error: error instanceof Error ? error.message : String(error),
+          ...safeTelegramErrorDetails(error),
         });
       }
     }
@@ -79,7 +80,10 @@ export function createTelegramBot(
         lastName: context.from.last_name ?? null,
       });
     } catch (error) {
-      logger.error("Could not register Telegram user", { telegramId: context.from.id, error });
+      logger.error("Could not register Telegram user", {
+        telegramId: context.from.id,
+        ...safeTelegramErrorDetails(error),
+      });
       await context.reply(t("id", "startupError"));
       return;
     }
@@ -149,7 +153,7 @@ export function createTelegramBot(
   });
 
   bot.catch((error) => {
-    logger.error("Telegram update failed", error.error);
+    logger.error("Telegram update failed", safeTelegramErrorDetails(error.error));
   });
 
   return bot;

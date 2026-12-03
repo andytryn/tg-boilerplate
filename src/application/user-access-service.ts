@@ -70,6 +70,7 @@ export class UserAccessService {
   canRestartBot(telegramId: number): boolean {
     return (
       this.canAccessAdminPanel(telegramId) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_BOT_SETTINGS) &&
       this.hasPermission(telegramId, PERMISSIONS.BOT_RESTART)
     );
   }
@@ -77,6 +78,7 @@ export class UserAccessService {
   canShutdownBot(telegramId: number): boolean {
     return (
       this.canAccessAdminPanel(telegramId) &&
+      this.hasPermission(telegramId, PERMISSIONS.MENU_BOT_SETTINGS) &&
       this.hasPermission(telegramId, PERMISSIONS.BOT_SHUTDOWN)
     );
   }

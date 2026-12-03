@@ -3,6 +3,7 @@ import { logger } from "./infrastructure/logging/logger.js";
 import { database, userRepository } from "./infrastructure/sqlite/database.js";
 import { Scheduler } from "./infrastructure/scheduler/scheduler.js";
 import { createTelegramBot } from "./presentation/telegram/bot.js";
+import { safeTelegramErrorDetails } from "./presentation/telegram/telegram-error.js";
 import { UserService } from "./application/user-service.js";
 
 const userService = new UserService(userRepository, env.superAdminTelegramId);
@@ -16,7 +17,9 @@ function startPolling(): void {
     onStart: (botInfo) => logger.info(`Bot @${botInfo.username} is running.`),
   });
   void pollingPromise.catch((error: unknown) => {
-    if (!stopping && !restarting) logger.error("Telegram long polling stopped unexpectedly", error);
+    if (!stopping && !restarting) {
+      logger.error("Telegram long polling stopped unexpectedly", safeTelegramErrorDetails(error));
+    }
   });
 }
 
@@ -74,7 +77,10 @@ async function registerBotCommands(): Promise<void> {
     await bot.api.deleteMyCommands({ scope: { type: "all_group_chats" } });
     logger.info("Indonesian and English Telegram command menus registered.");
   } catch (error) {
-    logger.warn("Could not register Telegram command menus; bot polling will continue", error);
+    logger.warn(
+      "Could not register Telegram command menus; bot polling will continue",
+      safeTelegramErrorDetails(error),
+    );
   }
 }
 

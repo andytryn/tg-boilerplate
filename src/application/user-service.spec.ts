@@ -574,6 +574,28 @@ describe("UserService", () => {
     assert.deepEqual(service.listVerificationReviewers(), [100, 200]);
   });
 
+  it("requires the bot menu and the independent action permission for each process control", () => {
+    const repository = new MemoryUserRepository();
+    const service = new UserService(repository, 100);
+    register(service, 100, "Administrator");
+
+    repository.removeRolePermission("super_admin", PERMISSIONS.MENU_BOT_SETTINGS);
+    assert.equal(service.canAccessBotMenu(100), false);
+    assert.equal(service.canRestartBot(100), false);
+    assert.equal(service.canShutdownBot(100), false);
+    assert.throws(() => service.requireBotAction(100, "restart"), /permission/i);
+    assert.throws(() => service.requireBotAction(100, "shutdown"), /permission/i);
+
+    const freshRepository = new MemoryUserRepository();
+    const freshService = new UserService(freshRepository, 100);
+    register(freshService, 100, "Administrator");
+    freshRepository.removeRolePermission("super_admin", PERMISSIONS.BOT_RESTART);
+    assert.equal(freshService.canRestartBot(100), false);
+    assert.equal(freshService.canShutdownBot(100), true);
+    assert.throws(() => freshService.requireBotAction(100, "restart"), /permission/i);
+    assert.doesNotThrow(() => freshService.requireBotAction(100, "shutdown"));
+  });
+
   it("enforces each account-list category, account details, and role assignment separately", () => {
     const repository = new MemoryUserRepository();
     const service = new UserService(repository, 100);
