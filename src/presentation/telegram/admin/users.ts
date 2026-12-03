@@ -241,8 +241,8 @@ export async function showUserRoles(
     .listRoles(context.from.id, PERMISSIONS.MENU_USERS)
     .filter((role) => isAssignableRoleName(role.name));
   const keyboard = userRoleAssignmentKeyboard(language, telegramId, page, roles, assignedRoles);
-  await context.editMessageText(t(language, "roleAssignmentTitle", { name: target.firstName }), {
-    reply_markup: keyboard,
-  });
+  const title = t(language, "roleAssignmentTitle", { name: target.firstName });
+  const text = roles.length === 0 ? `${title}\n\n${t(language, "roleAssignmentEmpty")}` : title;
+  await context.editMessageText(text, { reply_markup: keyboard });
   if (answerCallback) await context.answerCallbackQuery();
 }

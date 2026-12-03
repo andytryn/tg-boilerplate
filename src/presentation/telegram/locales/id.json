@@ -133,5 +133,6 @@
   "blockPending": "🚫 Blokir",
   "blockAccount": "🚫 Blokir Akun",
   "roleAssignmentTitle": "🎭 Atur Peran\n\nPilih peran untuk {name}.",
+  "roleAssignmentEmpty": "Belum ada peran kustom yang dapat diberikan kepada pengguna ini.",
   "roleAssignmentUnavailable": "Peran hanya dapat diatur untuk akun aktif selain akun admin utama."
 }

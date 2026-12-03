@@ -133,5 +133,6 @@
   "blockPending": "🚫 Block",
   "blockAccount": "🚫 Block account",
   "roleAssignmentTitle": "🎭 Manage Roles\n\nChoose a role for {name}.",
+  "roleAssignmentEmpty": "There are no custom roles available to assign to this user.",
   "roleAssignmentUnavailable": "Roles can only be managed for active accounts other than the super administrator."
 }
