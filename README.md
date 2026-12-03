@@ -217,10 +217,12 @@ tg-boilerplate/
 │       └── 20261202000009_create_role_audit_logs.sql    # Role-change audit history
 ├── src/
 │   ├── application/
-│   │   ├── ports/
-│   │   │   └── user-repository.ts             # Persistence contract
-│   │   ├── user-service.ts                     # Account and authorization use cases
-│   │   └── user-service.spec.ts
+│   │   ├── user-access-service.ts               # Verified permission/menu/list authorization
+│   │   ├── user-catalog-service.ts              # Protected role/permission CRUD and assignment
+│   │   ├── user-service.ts                      # Account/moderation/settings API facade
+│   │   ├── user-service.spec.ts                 # Application flow, permission, and transition specs
+│   │   └── ports/
+│   │   │   └── user-repository.ts              # Persistence contract
 │   ├── config/
 │   │   └── env.ts                              # Environment validation
 │   ├── domain/
@@ -236,8 +238,10 @@ tg-boilerplate/
 │   │       ├── database.ts                     # SQLite connection and migration startup
 │   │       ├── migration-runner.ts             # Applies per-table migration sections once
 │   │       ├── migration-runner.spec.ts         # Tests migration apply, upgrade, rollback, and rerun behavior
-│   │       ├── user-repository.ts              # SQLite persistence adapter
-│   │       └── user-repository.spec.ts          # Repository persistence and legacy migration tests
+│   │       ├── role-repository.ts               # SQLite roles, permissions, and assignment adapter
+│   │       ├── role-repository.spec.ts          # Role adapter protection and assignment tests
+│   │       ├── user-repository.ts               # Account adapter and UserRepository facade
+│   │       └── user-repository.spec.ts           # Account persistence and legacy migration tests
 │   ├── presentation/
 │   │   └── telegram/
 │   │       ├── locales/
