@@ -26,6 +26,17 @@ export function cancelPendingInput(telegramId: number): boolean {
   return pendingTimeZoneInputs.delete(telegramId) || cancelPendingAdminInput(telegramId);
 }
 
+export function languageKeyboard(language: Language): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("🇮🇩 Bahasa Indonesia", "language:set:id")
+    .row()
+    .text("🇬🇧 English", "language:set:en")
+    .row()
+    .text(t(language, "backSettings"), "settings:open")
+    .row()
+    .text(t(language, "home"), "menu:home");
+}
+
 export function timeZoneKeyboard(current: string, language: Language): InlineKeyboard {
   return new InlineKeyboard()
     .text(
@@ -236,12 +247,7 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       return;
     }
     const language = users.getLanguage(context.from.id);
-    const keyboard = new InlineKeyboard()
-      .text(`${language === "id" ? "✅ " : ""}🇮🇩 Bahasa Indonesia`, "language:set:id")
-      .row()
-      .text(`${language === "en" ? "✅ " : ""}🇬🇧 English`, "language:set:en")
-      .row()
-      .text(t(language, "backSettings"), "settings:open");
+    const keyboard = languageKeyboard(language);
     const prompt = t(language, "languagePrompt");
     await context.editMessageText(prompt, { reply_markup: keyboard });
     await context.answerCallbackQuery();

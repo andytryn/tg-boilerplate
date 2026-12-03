@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { settingsMenuCallbacks, timeZoneKeyboard } from "./settings-menu.js";
+import { languageKeyboard, settingsMenuCallbacks, timeZoneKeyboard } from "./settings-menu.js";
+
+test("orders language choices before Settings and Main Menu navigation", () => {
+  const keyboard = languageKeyboard("id");
+  assert.deepEqual(
+    keyboard.inline_keyboard.map((row: { text: string; callback_data?: string }[]) =>
+      row.map((button) => ({ text: button.text, callback_data: button.callback_data })),
+    ),
+    [
+      [{ text: "🇮🇩 Bahasa Indonesia", callback_data: "language:set:id" }],
+      [{ text: "🇬🇧 English", callback_data: "language:set:en" }],
+      [{ text: "⬅️ Kembali ke Pengaturan", callback_data: "settings:open" }],
+      [{ text: "🏠 Menu Utama", callback_data: "menu:home" }],
+    ],
+  );
+});
 
 test("orders time-zone navigation after the custom-zone option", () => {
   assert.deepEqual(
