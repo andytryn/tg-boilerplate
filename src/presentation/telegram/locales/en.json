@@ -23,7 +23,7 @@
   "catalogDeleted": "Deleted.",
   "roleDeleteConfirm": "Delete this role? This cannot be undone.",
   "permissionDeleteConfirm": "Delete this permission? This cannot be undone.",
-  "roleAssign": "🎭 Roles",
+  "roleAssign": "🎭 Manage roles",
   "roleAssigned": "{action} role {role} for account {id}.",
   "granted": "Granted",
   "revoked": "Revoked",
@@ -103,7 +103,6 @@
   "actionDeleteRequestDone": "The verification request for account {id} was deleted. The account remains pending and can apply again with /start.",
   "deleteRequest": "🗑️ Delete",
   "userMissing": "User not found.",
-
   "onlyPrivate": "This bot is available in private chats only.",
   "settingsPrivate": "Settings are available in private chats only.",
   "roleNotFound": "Role not found.",
@@ -132,5 +131,7 @@
   "statusBlockedMessage": "🚫 Account Disabled\n\nBot access for this account has been disabled by an administrator.",
   "statusVerifiedMessage": "✅ Your account is active. Send /start again to open the available features.",
   "blockPending": "🚫 Block",
-  "blockAccount": "🚫 Block account"
+  "blockAccount": "🚫 Block account",
+  "roleAssignmentTitle": "🎭 Manage Roles\n\nChoose a role for {name}.",
+  "roleAssignmentUnavailable": "Roles can only be managed for active accounts other than the super administrator."
 }

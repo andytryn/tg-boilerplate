@@ -23,7 +23,7 @@
   "catalogDeleted": "Berhasil dihapus.",
   "roleDeleteConfirm": "Hapus peran ini? Tindakan ini tidak dapat dibatalkan.",
   "permissionDeleteConfirm": "Hapus izin ini? Tindakan ini tidak dapat dibatalkan.",
-  "roleAssign": "🎭 Peran",
+  "roleAssign": "🎭 Atur Peran",
   "roleAssigned": "Peran {role} berhasil {action} untuk akun {id}.",
   "granted": "diberikan",
   "revoked": "dicabut",
@@ -103,7 +103,6 @@
   "actionDeleteRequestDone": "Permintaan verifikasi akun {id} dihapus. Akunnya tetap menunggu dan dapat mengajukan ulang dengan /start.",
   "deleteRequest": "🗑️ Hapus",
   "userMissing": "Pengguna tidak ditemukan.",
-
   "onlyPrivate": "Bot ini hanya tersedia melalui chat pribadi.",
   "settingsPrivate": "Pengaturan hanya tersedia di chat pribadi.",
   "roleNotFound": "Peran tidak ditemukan.",
@@ -132,5 +131,7 @@
   "statusBlockedMessage": "🚫 Akun Dinonaktifkan\n\nAkses bot untuk akun ini telah dinonaktifkan oleh admin.",
   "statusVerifiedMessage": "✅ Akun Anda aktif. Kirim /start kembali untuk membuka fitur yang tersedia.",
   "blockPending": "🚫 Blokir",
-  "blockAccount": "🚫 Blokir Akun"
+  "blockAccount": "🚫 Blokir Akun",
+  "roleAssignmentTitle": "🎭 Atur Peran\n\nPilih peran untuk {name}.",
+  "roleAssignmentUnavailable": "Peran hanya dapat diatur untuk akun aktif selain akun admin utama."
 }

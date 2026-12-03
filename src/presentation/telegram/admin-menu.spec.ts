@@ -9,6 +9,7 @@ import {
   isAssignableRoleName,
   parseCatalogInput,
   permissionTranslationKey,
+  userRoleAssignmentKeyboard,
 } from "./admin-menu.js";
 
 test("shows only independently authorized Admin Panel sections", () => {
@@ -22,6 +23,29 @@ test("shows only independently authorized Admin Panel sections", () => {
     .flat()
     .map((button) => ("callback_data" in button ? button.callback_data : undefined));
   assert.deepEqual(buttons, ["admin:users", "admin:bot", "settings:open"]);
+});
+
+test("shows a dedicated role assignment submenu with current selections and a back action", () => {
+  const keyboard = userRoleAssignmentKeyboard(
+    "id",
+    294799661,
+    2,
+    [
+      { id: 3, name: "support_agent" },
+      { id: 4, name: "content_editor" },
+    ],
+    [4],
+  );
+  assert.deepEqual(
+    keyboard.inline_keyboard
+      .flat()
+      .map((button) => ("callback_data" in button ? button : undefined)),
+    [
+      { text: "➕ support_agent", callback_data: "admin:userrole:3:294799661:2" },
+      { text: "✅ content_editor", callback_data: "admin:userrole:4:294799661:2" },
+      { text: "⬅️ Kembali", callback_data: "admin:user:294799661:verified:2" },
+    ],
+  );
 });
 
 test("keeps built-in roles out of manual role assignment", () => {

@@ -4,19 +4,24 @@ import { escapeHtml, formatAlignedAccountRows, roleNotificationMessage } from ".
 import { mainMenuKeyboard } from "./bot.js";
 import { t } from "./i18n.js";
 
-test("shows main-menu buttons only for independently authorized panels", () => {
-  assert.deepEqual(mainMenuKeyboard("en", { settings: false, admin: false }), undefined);
+test("shows only the Settings button on the main dashboard", () => {
+  assert.deepEqual(mainMenuKeyboard("en", false), undefined);
   assert.deepEqual(
-    mainMenuKeyboard("en", { settings: true, admin: false })
+    mainMenuKeyboard("en", true)
       ?.inline_keyboard.flat()
       .map((button) => ("callback_data" in button ? button.callback_data : undefined)),
     ["settings:open"],
   );
-  assert.deepEqual(
-    mainMenuKeyboard("en", { settings: false, admin: true })
-      ?.inline_keyboard.flat()
-      .map((button) => ("callback_data" in button ? button.callback_data : undefined)),
-    ["admin:home"],
+});
+
+test("localizes the role assignment submenu in both languages", () => {
+  assert.equal(
+    t("id", "roleAssignmentTitle", { name: "PelajarF" }),
+    "🎭 Atur Peran\n\nPilih peran untuk PelajarF.",
+  );
+  assert.equal(
+    t("en", "roleAssignmentTitle", { name: "Learner" }),
+    "🎭 Manage Roles\n\nChoose a role for Learner.",
   );
 });
 

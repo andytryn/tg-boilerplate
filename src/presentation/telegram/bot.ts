@@ -9,15 +9,11 @@ import { cancelPendingInput, registerSettingsMenu } from "./settings-menu.js";
 
 export function mainMenuKeyboard(
   language: Language,
-  access: { settings: boolean; admin: boolean },
+  canAccessSettings: boolean,
 ): InlineKeyboard | undefined {
-  const keyboard = new InlineKeyboard();
-  if (access.settings) keyboard.text(t(language, "settingsButton"), "settings:open");
-  if (access.admin) {
-    if (access.settings) keyboard.row();
-    keyboard.text(t(language, "admin"), "admin:home");
-  }
-  return access.settings || access.admin ? keyboard : undefined;
+  return canAccessSettings
+    ? new InlineKeyboard().text(t(language, "settingsButton"), "settings:open")
+    : undefined;
 }
 
 export function createTelegramBot(
@@ -110,10 +106,7 @@ export function createTelegramBot(
       );
       return;
     }
-    const keyboard = mainMenuKeyboard(language, {
-      settings: users.canAccessSettingsMenu(user.telegramId),
-      admin: users.canAccessAdminPanel(user.telegramId),
-    });
+    const keyboard = mainMenuKeyboard(language, users.canAccessSettingsMenu(user.telegramId));
     await context.reply(t(language, "hello", { name: user.firstName }), {
       ...(keyboard ? { reply_markup: keyboard } : {}),
     });
@@ -148,10 +141,7 @@ export function createTelegramBot(
       return;
     }
     const language = users.getLanguage(user.telegramId);
-    const keyboard = mainMenuKeyboard(language, {
-      settings: users.canAccessSettingsMenu(user.telegramId),
-      admin: users.canAccessAdminPanel(user.telegramId),
-    });
+    const keyboard = mainMenuKeyboard(language, users.canAccessSettingsMenu(user.telegramId));
     await context.editMessageText(t(language, "hello", { name: user.firstName }), {
       ...(keyboard ? { reply_markup: keyboard } : {}),
     });

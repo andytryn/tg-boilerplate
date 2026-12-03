@@ -304,6 +304,26 @@ async function showPermissions(context: Context, users: UserService): Promise<vo
   await context.answerCallbackQuery();
 }
 
+export function userRoleAssignmentKeyboard(
+  language: "id" | "en",
+  telegramId: number,
+  page: number,
+  roles: { id: number; name: string }[],
+  assignedRoleIds: number[],
+): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  for (const role of roles) {
+    const assigned = assignedRoleIds.includes(role.id);
+    keyboard
+      .text(
+        `${assigned ? "✅" : "➕"} ${role.name}`.slice(0, 60),
+        `admin:userrole:${role.id}:${telegramId}:${page}`,
+      )
+      .row();
+  }
+  return keyboard.text(t(language, "back"), `admin:user:${telegramId}:verified:${page}`);
+}
+
 export function adminHomeKeyboard(
   language: "id" | "en",
   access: { users: boolean; roles: boolean; permissions: boolean; bot: boolean },
@@ -461,19 +481,8 @@ async function showUserDetail(
       .text(t(language, "unverify"), `admin:action:unverify:${telegramId}:${status}:${page}`)
       .text(t(language, "block"), `admin:action:block:${telegramId}:${status}:${page}`)
       .row();
-    if (context.from && users.isSuperAdmin(context.from.id) && telegramId !== context.from.id) {
-      const assignedRoles = users.listAssignedRoles(context.from.id, telegramId);
-      for (const role of users
-        .listRoles(context.from.id, PERMISSIONS.MENU_USERS)
-        .filter((item) => isAssignableRoleName(item.name))) {
-        const assigned = assignedRoles.includes(role.id);
-        keyboard
-          .text(
-            `${assigned ? "✅" : "➕"} ${role.name}`.slice(0, 60),
-            `admin:userrole:${role.id}:${telegramId}:${page}`,
-          )
-          .row();
-      }
+    if (users.isSuperAdmin(context.from.id) && telegramId !== context.from.id) {
+      keyboard.text(t(language, "roleAssign"), `admin:userroles:${telegramId}:${page}`).row();
     }
   }
   if (status === "rejected") {
@@ -500,6 +509,45 @@ async function showUserDetail(
   const details = formatAlignedAccountRows(rows);
   const text = formatAccountDetailText(t(language, "accountDetail"), details);
   await context.editMessageText(text, { parse_mode: "HTML", reply_markup: keyboard });
+  if (answerCallback) await context.answerCallbackQuery();
+}
+
+async function showUserRoles(
+  context: Context,
+  users: UserService,
+  telegramId: number,
+  page: number,
+  answerCallback = true,
+): Promise<void> {
+  if (
+    !context.from ||
+    !isPrivateChat(context) ||
+    !users.canAccessUserMenu(context.from.id) ||
+    !users.isSuperAdmin(context.from.id)
+  ) {
+    await context.answerCallbackQuery({
+      text: t(languageFor(context, users), "rolePermissionManage"),
+      show_alert: true,
+    });
+    return;
+  }
+  const language = users.getLanguage(context.from.id);
+  const target = users.findByTelegramId(telegramId);
+  if (target?.status !== "verified" || telegramId === context.from.id) {
+    await context.answerCallbackQuery({
+      text: t(language, "roleAssignmentUnavailable"),
+      show_alert: true,
+    });
+    return;
+  }
+  const assignedRoles = users.listAssignedRoles(context.from.id, telegramId);
+  const roles = users
+    .listRoles(context.from.id, PERMISSIONS.MENU_USERS)
+    .filter((role) => isAssignableRoleName(role.name));
+  const keyboard = userRoleAssignmentKeyboard(language, telegramId, page, roles, assignedRoles);
+  await context.editMessageText(t(language, "roleAssignmentTitle", { name: target.firstName }), {
+    reply_markup: keyboard,
+  });
   if (answerCallback) await context.answerCallbackQuery();
 }
 
@@ -796,6 +844,9 @@ export function registerAdminMenu(
       });
     }
   });
+  bot.callbackQuery(/^admin:userroles:(\d+):(\d+)$/, async (context) => {
+    await showUserRoles(context, users, Number(context.match[1]), Number(context.match[2]));
+  });
   bot.callbackQuery(/^admin:userrole:(\d+):(\d+):(\d+)$/, async (context) => {
     if (!context.from || !isPrivateChat(context) || !users.canAccessUserMenu(context.from.id)) {
       await context.answerCallbackQuery({
@@ -819,7 +870,7 @@ export function registerAdminMenu(
         users.getLanguage(telegramId),
         role.name,
       );
-      await showUserDetail(context, users, telegramId, "verified", page, false);
+      await showUserRoles(context, users, telegramId, page, false);
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "roleAssigned", {
           id: telegramId,
