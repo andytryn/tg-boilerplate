@@ -95,7 +95,7 @@ pnpm check     # typecheck, tests, lint, formatting
 ## Architecture and clean-code conventions
 
 - Keep the existing domain/application/infrastructure/presentation layers and let dependencies point inward. Presentation calls application services; application depends on domain types and ports; infrastructure implements those ports; `src/main.ts` wires concrete components. Keep the domain independent of grammY, SQLite, environment configuration, and logging.
-- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior.
+- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior. Admin presentation is grouped by feature under `src/presentation/telegram/admin/`; keep `admin-menu.ts` as the compatibility facade, handler wiring in `admin/index.ts`, and authorization/state transitions in application services.
 - Use `camelCase` in TypeScript and `snake_case` for SQLite names. Map SQLite rows into domain/application types in repository adapters. Keep Telegram IDs numeric, validate callback/update data at runtime, and never rely on a type assertion as validation.
 - Persist timestamps as UTC ISO-8601. Apply a user's time zone only for display. Represent nullable persisted values consistently as `null` in domain-facing types.
 - Parameterize SQL values and use SQLite transactions for atomic multi-step writes. Enforce authorization and state transitions in application services. Keep translations synchronized across Indonesian and English locale files and use the typed i18n helper.
@@ -243,11 +243,31 @@ tg-boilerplate/
 │   │       ├── locales/
 │   │       │   ├── en.json                     # English UI strings
 │   │       │   └── id.json                     # Indonesian UI strings
-│   │       ├── admin-menu.ts                   # Admin, review, role, and process menus
+│   │       ├── admin/                          # Feature-based Admin Panel presentation modules
+│   │       │   ├── bot-controls.ts             # Restart/shutdown confirmation screens
+│   │       │   ├── bot-handlers.ts             # Bot-control callback registration
+│   │       │   ├── catalog-handlers.ts         # Role/permission handler composition
+│   │       │   ├── catalog-input.ts            # User-scoped role/permission input flow
+│   │       │   ├── catalog.ts                  # Role and permission screens
+│   │       │   ├── formatting.ts               # Account/catalog formatting and input parsing
+│   │       │   ├── home-handlers.ts            # Admin home and Users entry callbacks
+│   │       │   ├── home.ts                     # Admin home screen
+│   │       │   ├── index.ts                    # Admin handler composition and input cancellation export
+│   │       │   ├── index.spec.ts               # Callback wiring/registration regression test
+│   │       │   ├── keyboards.ts                # Admin navigation keyboards
+│   │       │   ├── permission-handlers.ts      # Permission catalog callbacks
+│   │       │   ├── role-assignment-handlers.ts # Verified-user role assignment callbacks
+│   │       │   ├── role-handlers.ts            # Role catalog callbacks
+│   │       │   ├── role-permission-handlers.ts # Role-permission callbacks
+│   │       │   ├── shared.ts                   # Shared admin presentation helpers
+│   │       │   ├── user-handlers.ts            # Account-list, detail, and moderation callbacks
+│   │       │   └── users.ts                    # User and role-assignment screens
+│   │       ├── admin-menu.ts                   # Compatibility facade for admin exports
 │   │       ├── admin-menu.spec.ts
 │   │       ├── bot.ts                          # grammY bot and command wiring
 │   │       ├── i18n.ts                         # Typed translation lookup
 │   │       ├── settings-menu.ts                # User settings and input handling
+│   │       ├── settings-menu.spec.ts            # Settings menus and permission visibility tests
 │   │       ├── shared.ts                       # Shared Telegram helpers
 │   │       └── shared.spec.ts                  # Shared Telegram formatting tests
 │   └── main.ts                                 # Composition root and process lifecycle

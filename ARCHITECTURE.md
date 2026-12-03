@@ -13,6 +13,7 @@ This is a generic private-chat Telegram bot boilerplate. Keep the foundational a
 - `src/presentation/telegram`: grammY command handlers, InlineKeyboard screens, callback navigation, and private-chat checks.
 - `src/presentation/telegram/locales`: Indonesian and English JSON translations. Keep both files' keys in sync.
 - `src/presentation/telegram/i18n.ts`: typed JSON locale lookup and placeholder interpolation.
+- `src/presentation/telegram/admin/`: cohesive Admin Panel screens, formatting, user-scoped catalog input, feature callback handlers, and their composition; `admin-menu.ts` is a compatibility facade.
 - `src/main.ts`: composition root, Telegram command registration, scheduler job registration/start, long-polling lifecycle, and graceful shutdown.
 
 ## Dependency and module boundaries
@@ -23,7 +24,7 @@ Dependencies point inward: presentation may call application services; applicati
 
 A module/file should have one cohesive reason to change. Split a file when it starts owning multiple distinct responsibilities, when a change routinely affects unrelated sections, or when the behavior is hard to test in isolation. Group extracted code by capability/use case, not by arbitrary line-count targets; avoid both god files and one-function-per-file fragmentation. Keep related tests close to their source as `*.spec.ts`.
 
-Current modularity assessment: `src/presentation/telegram/admin-menu.ts` combines formatting, navigation, role/permission screens, account review, moderation callbacks, and process controls, so it is a strong candidate for incremental extraction into focused admin presentation modules. Preserve existing callback behavior and add/update specs during that refactor. Do not split a cohesive repository or service solely because it is longer than another file.
+The Telegram Admin Panel is organized in `src/presentation/telegram/admin/`: `users.ts` and `home.ts` build screens; `catalog.ts` and `catalog-input.ts` handle role/permission catalogs and conversational input; `formatting.ts`, `keyboards.ts`, and `shared.ts` provide cohesive presentation helpers; feature-specific `*-handlers.ts` modules register callbacks; `index.ts` composes those registrations. `admin-menu.ts` remains a small compatibility facade for existing imports, including settings input cancellation. Keep permission checks and business state transitions in application services; presentation handlers still validate private chat and callback context and render localized feedback. `index.spec.ts` protects handler wiring and ensures callback routes are registered only once, while `admin-menu.spec.ts` covers admin presentation helpers. Preserve callback identifiers and observable behavior when extending these modules. Do not split a cohesive repository or service solely because it is longer than another file.
 
 ## Data and code consistency
 
