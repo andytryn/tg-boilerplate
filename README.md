@@ -95,7 +95,7 @@ pnpm check     # typecheck, tests, lint, formatting
 ## Architecture and clean-code conventions
 
 - Keep the existing domain/application/infrastructure/presentation layers and let dependencies point inward. Presentation calls application services; application depends on domain types and ports; infrastructure implements those ports; `src/main.ts` wires concrete components. Keep the domain independent of grammY, SQLite, environment configuration, and logging.
-- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior. Admin presentation is grouped by feature under `src/presentation/telegram/admin/`; keep `admin-menu.ts` as the compatibility facade, handler wiring in `admin/index.ts`, and authorization/state transitions in application services.
+- Keep each module cohesive. Split files when they own distinct responsibilities, unrelated changes repeatedly touch the same file, or behavior is difficult to test independently—not just to meet a line-count target. Avoid both god files and excessive one-function-per-file fragmentation. Extract incrementally and preserve observable behavior. Admin and Settings presentation are grouped by feature under `src/presentation/telegram/admin/` and `src/presentation/telegram/settings/`; keep `admin-menu.ts` and `settings-menu.ts` as compatibility facades, handler wiring in each feature's `index.ts`, and authorization/state transitions in application services.
 - Use `camelCase` in TypeScript and `snake_case` for SQLite names. Map SQLite rows into domain/application types in repository adapters. Keep Telegram IDs numeric, validate callback/update data at runtime, and never rely on a type assertion as validation.
 - Persist timestamps as UTC ISO-8601. Apply a user's time zone only for display. Represent nullable persisted values consistently as `null` in domain-facing types.
 - Parameterize SQL values and use SQLite transactions for atomic multi-step writes. Enforce authorization and state transitions in application services. Keep translations synchronized across Indonesian and English locale files and use the typed i18n helper.
@@ -266,7 +266,15 @@ tg-boilerplate/
 │   │       ├── admin-menu.spec.ts
 │   │       ├── bot.ts                          # grammY bot and command wiring
 │   │       ├── i18n.ts                         # Typed translation lookup
-│   │       ├── settings-menu.ts                # User settings and input handling
+│   │       ├── settings/                       # Feature-based Settings presentation modules
+│   │       │   ├── admin-handler.ts            # Settings-to-admin navigation callback
+│   │       │   ├── callback-handlers.ts        # Settings, language, and time-zone callbacks
+│   │       │   ├── index.ts                    # Settings handler composition and cancellation
+│   │       │   ├── index.spec.ts               # Callback and input-handler wiring regression test
+│   │       │   ├── keyboards.ts                # Settings/admin/language/time-zone keyboards
+│   │       │   ├── screens.ts                  # Settings and time-zone screens
+│   │       │   └── timezone-input.ts           # User-scoped custom time-zone input flow
+│   │       ├── settings-menu.ts                # Compatibility facade for Settings exports
 │   │       ├── settings-menu.spec.ts            # Settings menus and permission visibility tests
 │   │       ├── shared.ts                       # Shared Telegram helpers
 │   │       └── shared.spec.ts                  # Shared Telegram formatting tests
