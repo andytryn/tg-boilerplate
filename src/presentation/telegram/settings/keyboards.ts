@@ -28,7 +28,6 @@ export function adminSettingsKeyboard(
   return keyboard
     .row()
     .text(t(language, "back"), "settings:open")
-    .row()
     .text(t(language, "home"), "menu:home");
 }
 
@@ -38,8 +37,7 @@ export function languageKeyboard(language: Language): InlineKeyboard {
     .row()
     .text("🇬🇧 English", "language:set:en")
     .row()
-    .text(t(language, "backSettings"), "settings:open")
-    .row()
+    .text(t(language, "back"), "settings:open")
     .text(t(language, "home"), "menu:home");
 }
 
@@ -59,7 +57,6 @@ export function timeZoneKeyboard(current: string, language: Language): InlineKey
     .row()
     .text(t(language, "customTimeZone"), "settings:timezone:custom")
     .row()
-    .text(t(language, "backSettings"), "settings:open")
-    .row()
+    .text(t(language, "back"), "settings:open")
     .text(t(language, "home"), "menu:home");
 }

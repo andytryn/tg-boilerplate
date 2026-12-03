@@ -10,7 +10,7 @@ export function languageFor(context: Context, users: UserService): "id" | "en" {
 }
 
 export function addMainMenuButton(keyboard: InlineKeyboard, language: "id" | "en"): InlineKeyboard {
-  return keyboard.row().text(t(language, "home"), "menu:home");
+  return keyboard.text(t(language, "home"), "menu:home");
 }
 
 export function statusLabel(status: UserStatus, language: "id" | "en"): string {

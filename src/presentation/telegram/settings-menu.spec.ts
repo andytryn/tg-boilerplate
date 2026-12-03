@@ -7,7 +7,7 @@ import {
   timeZoneKeyboard,
 } from "./settings-menu.js";
 
-test("adds Main Menu after Back on the Admin Panel menu", () => {
+test("places Back and Main Menu in one row on the Admin Panel menu", () => {
   const keyboard = adminSettingsKeyboard("id", {
     users: true,
     roles: true,
@@ -16,9 +16,9 @@ test("adds Main Menu after Back on the Admin Panel menu", () => {
   });
   assert.deepEqual(
     keyboard.inline_keyboard
-      .flat()
-      .map((button) => ("callback_data" in button ? button.callback_data : undefined)),
-    ["admin:users", "admin:roles", "admin:permissions", "admin:bot", "settings:open", "menu:home"],
+      .at(-1)
+      ?.map((button) => ("callback_data" in button ? button.callback_data : undefined)),
+    ["settings:open", "menu:home"],
   );
 });
 
@@ -31,8 +31,10 @@ test("orders language choices before Settings and Main Menu navigation", () => {
     [
       [{ text: "🇮🇩 Bahasa Indonesia", callback_data: "language:set:id" }],
       [{ text: "🇬🇧 English", callback_data: "language:set:en" }],
-      [{ text: "⬅️ Kembali ke Pengaturan", callback_data: "settings:open" }],
-      [{ text: "🏠 Menu Utama", callback_data: "menu:home" }],
+      [
+        { text: "⬅️ Kembali", callback_data: "settings:open" },
+        { text: "🏠 Menu Utama", callback_data: "menu:home" },
+      ],
     ],
   );
 });
@@ -55,8 +57,10 @@ test("orders time-zone navigation after the custom-zone option", () => {
         { text: "Asia/Tokyo", callback_data: "timezone:set:Asia/Tokyo" },
       ],
       [{ text: "✍️ Masukkan zona waktu lain", callback_data: "settings:timezone:custom" }],
-      [{ text: "⬅️ Kembali ke Pengaturan", callback_data: "settings:open" }],
-      [{ text: "🏠 Menu Utama", callback_data: "menu:home" }],
+      [
+        { text: "⬅️ Kembali", callback_data: "settings:open" },
+        { text: "🏠 Menu Utama", callback_data: "menu:home" },
+      ],
     ],
   );
 });

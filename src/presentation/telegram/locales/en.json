@@ -4,7 +4,6 @@
   "language": "🌐 Language / Bahasa",
   "admin": "🛡️ Admin Panel",
   "home": "🏠 Main Menu",
-  "backSettings": "⬅️ Back to Settings",
   "languagePrompt": "🌐 Language\n\nChoose the language used by the bot.",
   "hello": "👋 Hello, {name}!\n\n✨ Your account is active and ready to use.\n\nChoose an option below to manage your preferences.",
   "greeting": "Hello, {name}.",

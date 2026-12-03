@@ -12,10 +12,11 @@ import { showUserRoles } from "./users.js";
 interface ScreenResult {
   text: string;
   buttons: { text: string; callback_data?: string }[];
+  rows: string[][];
 }
 
 function createContext(): { context: Context; result: ScreenResult } {
-  const result: ScreenResult = { text: "", buttons: [] };
+  const result: ScreenResult = { text: "", buttons: [], rows: [] };
   const context = {
     from: { id: 100 },
     chat: { type: "private" },
@@ -29,7 +30,11 @@ function createContext(): { context: Context; result: ScreenResult } {
       },
     ) => {
       result.text = text;
-      result.buttons = options?.reply_markup?.inline_keyboard.flat() ?? [];
+      const rows = options?.reply_markup?.inline_keyboard ?? [];
+      result.buttons = rows.flat();
+      result.rows = rows.map((row) =>
+        row.map((button) => ("callback_data" in button ? (button.callback_data ?? "") : "")),
+      );
     },
   } as unknown as Context;
   return { context, result };
@@ -77,6 +82,7 @@ test("shows assignable custom roles and current assignment state", async () => {
       { text: "🏠 Menu Utama", callback_data: "menu:home" },
     ],
   );
+  assert.deepEqual(result.rows.at(-1), ["admin:user:200:verified:0", "menu:home"]);
 });
 
 test("explains when no assignable custom roles exist without leaving the assignment screen", async () => {
@@ -102,6 +108,7 @@ test("explains when no assignable custom roles exist without leaving the assignm
       { text: "🏠 Menu Utama", callback_data: "menu:home" },
     ],
   );
+  assert.deepEqual(result.rows, [["admin:user:200:verified:0", "menu:home"]]);
 });
 
 test("lists and assigns a custom moderator role through the real application and SQLite adapters", async () => {

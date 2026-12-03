@@ -34,7 +34,6 @@ export function adminHomeKeyboard(
   if (access.bot) keyboard.row().text(t(language, "botSettings"), "admin:bot");
   return keyboard
     .row()
-    .text(t(language, "backSettings"), "settings:open")
-    .row()
+    .text(t(language, "back"), "settings:open")
     .text(t(language, "home"), "menu:home");
 }

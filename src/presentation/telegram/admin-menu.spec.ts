@@ -23,6 +23,12 @@ test("shows only independently authorized Admin Panel sections", () => {
     .flat()
     .map((button) => ("callback_data" in button ? button.callback_data : undefined));
   assert.deepEqual(buttons, ["admin:users", "admin:bot", "settings:open", "menu:home"]);
+  assert.deepEqual(
+    keyboard.inline_keyboard
+      .at(-1)
+      ?.map((button) => ("callback_data" in button ? button.callback_data : undefined)),
+    ["settings:open", "menu:home"],
+  );
 });
 
 test("shows a dedicated role assignment submenu with current selections and a back action", () => {
@@ -46,6 +52,12 @@ test("shows a dedicated role assignment submenu with current selections and a ba
       { text: "⬅️ Kembali", callback_data: "admin:user:294799661:verified:2" },
       { text: "🏠 Menu Utama", callback_data: "menu:home" },
     ],
+  );
+  assert.deepEqual(
+    keyboard.inline_keyboard
+      .at(-1)
+      ?.map((button) => ("callback_data" in button ? button.callback_data : undefined)),
+    ["admin:user:294799661:verified:2", "menu:home"],
   );
 });
 
