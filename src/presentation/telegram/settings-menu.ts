@@ -26,7 +26,7 @@ export function cancelPendingInput(telegramId: number): boolean {
   return pendingTimeZoneInputs.delete(telegramId) || cancelPendingAdminInput(telegramId);
 }
 
-function timeZoneKeyboard(current: string, language: Language): InlineKeyboard {
+export function timeZoneKeyboard(current: string, language: Language): InlineKeyboard {
   return new InlineKeyboard()
     .text(
       current === "Asia/Jakarta" ? "✅ Asia/Jakarta" : "Asia/Jakarta",
@@ -40,9 +40,11 @@ function timeZoneKeyboard(current: string, language: Language): InlineKeyboard {
     )
     .text(current === "Asia/Tokyo" ? "✅ Asia/Tokyo" : "Asia/Tokyo", "timezone:set:Asia/Tokyo")
     .row()
+    .text(t(language, "customTimeZone"), "settings:timezone:custom")
+    .row()
     .text(t(language, "backSettings"), "settings:open")
     .row()
-    .text(t(language, "customTimeZone"), "settings:timezone:custom");
+    .text(t(language, "home"), "menu:home");
 }
 
 export async function showSettingsMenu(

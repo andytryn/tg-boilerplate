@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { settingsMenuCallbacks } from "./settings-menu.js";
+import { settingsMenuCallbacks, timeZoneKeyboard } from "./settings-menu.js";
+
+test("orders time-zone navigation after the custom-zone option", () => {
+  assert.deepEqual(
+    timeZoneKeyboard("Asia/Jakarta", "id").inline_keyboard.map((row) =>
+      row.map((button) => ({
+        text: button.text,
+        callback_data: "callback_data" in button ? button.callback_data : undefined,
+      })),
+    ),
+    [
+      [
+        { text: "✅ Asia/Jakarta", callback_data: "timezone:set:Asia/Jakarta" },
+        { text: "UTC", callback_data: "timezone:set:UTC" },
+      ],
+      [
+        { text: "Asia/Singapore", callback_data: "timezone:set:Asia/Singapore" },
+        { text: "Asia/Tokyo", callback_data: "timezone:set:Asia/Tokyo" },
+      ],
+      [{ text: "✍️ Masukkan zona waktu lain", callback_data: "settings:timezone:custom" }],
+      [{ text: "⬅️ Kembali ke Pengaturan", callback_data: "settings:open" }],
+      [{ text: "🏠 Menu Utama", callback_data: "menu:home" }],
+    ],
+  );
+});
 
 test("shows only independently authorized Settings menu entries", () => {
   assert.deepEqual(
