@@ -26,6 +26,22 @@ export function cancelPendingInput(telegramId: number): boolean {
   return pendingTimeZoneInputs.delete(telegramId) || cancelPendingAdminInput(telegramId);
 }
 
+export function adminSettingsKeyboard(
+  language: Language,
+  access: { users: boolean; roles: boolean; permissions: boolean; bot: boolean },
+): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  if (access.users) keyboard.text(t(language, "adminUsers"), "admin:users");
+  if (access.roles) keyboard.row().text(t(language, "roleMenu"), "admin:roles");
+  if (access.permissions) keyboard.text(t(language, "permissionMenu"), "admin:permissions");
+  if (access.bot) keyboard.row().text(t(language, "botSettings"), "admin:bot");
+  return keyboard
+    .row()
+    .text(t(language, "back"), "settings:open")
+    .row()
+    .text(t(language, "home"), "menu:home");
+}
+
 export function languageKeyboard(language: Language): InlineKeyboard {
   return new InlineKeyboard()
     .text("🇮🇩 Bahasa Indonesia", "language:set:id")
@@ -151,22 +167,13 @@ export function registerSettingsMenu(bot: import("grammy").Bot, users: UserServi
       return;
     }
     const language = users.getLanguage(context.from.id);
-    const keyboard = new InlineKeyboard();
-    if (users.canAccessUserMenu(context.from.id)) {
-      keyboard.text(t(language, "adminUsers"), "admin:users");
-    }
-    if (users.canAccessRoleMenu(context.from.id)) {
-      keyboard.row().text(t(language, "roleMenu"), "admin:roles");
-    }
-    if (users.canAccessPermissionMenu(context.from.id)) {
-      keyboard.text(t(language, "permissionMenu"), "admin:permissions");
-    }
-    if (users.canAccessBotMenu(context.from.id)) {
-      keyboard.row().text(t(language, "botSettings"), "admin:bot");
-    }
-    await context.editMessageText(t(language, "adminHome"), {
-      reply_markup: keyboard.row().text(t(language, "back"), "settings:open"),
+    const keyboard = adminSettingsKeyboard(language, {
+      users: users.canAccessUserMenu(context.from.id),
+      roles: users.canAccessRoleMenu(context.from.id),
+      permissions: users.canAccessPermissionMenu(context.from.id),
+      bot: users.canAccessBotMenu(context.from.id),
     });
+    await context.editMessageText(t(language, "adminHome"), { reply_markup: keyboard });
     await context.answerCallbackQuery();
   });
   bot.callbackQuery("settings:timezone", (context) => showTimeZoneMenu(context, users));

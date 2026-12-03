@@ -139,6 +139,10 @@ function languageFor(context: Context, users: UserService): "id" | "en" {
   return context.from ? users.getLanguage(context.from.id) : "id";
 }
 
+function addMainMenuButton(keyboard: InlineKeyboard, language: "id" | "en"): InlineKeyboard {
+  return keyboard.row().text(t(language, "home"), "menu:home");
+}
+
 function statusLabel(status: UserStatus, language: "id" | "en"): string {
   const key = {
     pending: "statusPending",
@@ -176,6 +180,7 @@ async function showUserCategories(context: Context, users: UserService): Promise
     .text(t(language, "blockedUserTitle"), "admin:list:blocked:0")
     .row()
     .text(t(language, "back"), "admin:home");
+  addMainMenuButton(keyboard, language);
   await context.editMessageText(t(language, "userMenu"), { reply_markup: keyboard });
   await context.answerCallbackQuery();
 }
@@ -203,6 +208,7 @@ async function showRoles(context: Context, users: UserService): Promise<void> {
     .text(t(language, "roleCreate"), "admin:roles:create")
     .row()
     .text(t(language, "back"), "admin:home");
+  addMainMenuButton(keyboard, language);
   const text =
     roles.length === 0
       ? `${t(language, "rolesTitle")}\n\n${t(language, "roleEmpty")}`
@@ -246,6 +252,7 @@ async function showRoleDetail(context: Context, users: UserService, roleId: numb
       .row();
   }
   keyboard.text(t(language, "back"), "admin:roles");
+  addMainMenuButton(keyboard, language);
   const count = users.countRoleMembers(context.from.id, role.id);
   await context.editMessageText(
     t(language, "roleDetail", {
@@ -297,6 +304,7 @@ async function showPermissions(context: Context, users: UserService): Promise<vo
     .text(t(language, "permissionCreate"), "admin:permissions:create")
     .row()
     .text(t(language, "back"), "admin:home");
+  addMainMenuButton(keyboard, language);
   await context.editMessageText(
     `${t(language, "permissionCrudTitle")}\n\n${permissions.map((item) => `${item.name} — ${item.description}`).join("\n")}`,
     { reply_markup: keyboard },
@@ -321,7 +329,8 @@ export function userRoleAssignmentKeyboard(
       )
       .row();
   }
-  return keyboard.text(t(language, "back"), `admin:user:${telegramId}:verified:${page}`);
+  keyboard.text(t(language, "back"), `admin:user:${telegramId}:verified:${page}`);
+  return addMainMenuButton(keyboard, language);
 }
 
 export function adminHomeKeyboard(
@@ -333,7 +342,11 @@ export function adminHomeKeyboard(
   if (access.roles) keyboard.row().text(t(language, "roleMenu"), "admin:roles");
   if (access.permissions) keyboard.text(t(language, "permissionMenu"), "admin:permissions");
   if (access.bot) keyboard.row().text(t(language, "botSettings"), "admin:bot");
-  return keyboard.row().text(t(language, "backSettings"), "settings:open");
+  return keyboard
+    .row()
+    .text(t(language, "backSettings"), "settings:open")
+    .row()
+    .text(t(language, "home"), "menu:home");
 }
 
 async function showAdminHome(context: Context, users: UserService): Promise<void> {
@@ -385,6 +398,7 @@ async function showUserList(
   if ((page + 1) * PAGE_SIZE < total)
     keyboard.text(t(language, "next"), `admin:list:${status}:${page + 1}`);
   keyboard.row().text(t(language, "back"), "admin:users");
+  addMainMenuButton(keyboard, language);
   const text =
     total === 0
       ? `${statusTitle(status, language)}\n\n${t(language, "emptyList")}`
@@ -419,6 +433,7 @@ async function showPending(
   if ((page + 1) * PAGE_SIZE < total)
     keyboard.text(t(language, "next"), `admin:pending:${page + 1}`);
   keyboard.row().text(t(language, "back"), "admin:users");
+  addMainMenuButton(keyboard, language);
   const pendingTitle = statusTitle("pending", language);
   await context.editMessageText(
     total === 0
@@ -497,6 +512,7 @@ async function showUserDetail(
     t(language, "back"),
     status === "pending" ? `admin:pending:${page}` : `admin:list:${status}:${page}`,
   );
+  addMainMenuButton(keyboard, language);
   const timeZone = users.getTimeZone(context.from.id);
   const createdAt = formatAccountDate(user.createdAt, timeZone);
   const rows: [string, string][] = [
@@ -568,6 +584,7 @@ async function showBotSettings(context: Context, users: UserService): Promise<vo
     keyboard.text(t(language, "shutdown"), "admin:shutdown");
   }
   keyboard.row().text(t(language, "back"), "admin:home");
+  addMainMenuButton(keyboard, language);
   await context.editMessageText(t(language, "botSettingsTitle"), { reply_markup: keyboard });
   await context.answerCallbackQuery();
 }
@@ -603,6 +620,7 @@ function registerConfirmAction(
       )
       .row()
       .text(t(language, "back"), "admin:bot");
+    addMainMenuButton(keyboard, language);
     await context.editMessageText(isRestart ? t(language, "confirm") : t(language, "confirmStop"), {
       reply_markup: keyboard,
     });
@@ -664,9 +682,12 @@ export function registerAdminMenu(
         pending.messageId,
         t(language, "catalogSaved"),
         {
-          reply_markup: new InlineKeyboard().text(
-            t(language, pending.kind === "role" ? "roleMenu" : "permissionMenu"),
-            pending.kind === "role" ? "admin:roles" : "admin:permissions",
+          reply_markup: addMainMenuButton(
+            new InlineKeyboard().text(
+              t(language, pending.kind === "role" ? "roleMenu" : "permissionMenu"),
+              pending.kind === "role" ? "admin:roles" : "admin:permissions",
+            ),
+            language,
           ),
         },
       );
@@ -710,6 +731,7 @@ export function registerAdminMenu(
       )
       .row()
       .text(t(users.getLanguage(context.from.id), "back"), `admin:roles:detail:${role.id}`);
+    addMainMenuButton(keyboard, users.getLanguage(context.from.id));
     await context.editMessageText(t(users.getLanguage(context.from.id), "roleDeleteConfirm"), {
       reply_markup: keyboard,
     });
@@ -785,6 +807,7 @@ export function registerAdminMenu(
         .row();
     }
     keyboard.text(t(users.getLanguage(context.from.id), "back"), "admin:permissions");
+    addMainMenuButton(keyboard, users.getLanguage(context.from.id));
     await context.editMessageText(`${permission.name}\n\n${permission.description}`, {
       reply_markup: keyboard,
     });
@@ -814,6 +837,7 @@ export function registerAdminMenu(
         t(users.getLanguage(context.from.id), "back"),
         `admin:permissions:detail:${permissionId}`,
       );
+    addMainMenuButton(keyboard, users.getLanguage(context.from.id));
     await context.editMessageText(
       t(users.getLanguage(context.from.id), "permissionDeleteConfirm"),
       { reply_markup: keyboard },

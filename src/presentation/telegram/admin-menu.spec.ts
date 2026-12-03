@@ -22,7 +22,7 @@ test("shows only independently authorized Admin Panel sections", () => {
   const buttons = keyboard.inline_keyboard
     .flat()
     .map((button) => ("callback_data" in button ? button.callback_data : undefined));
-  assert.deepEqual(buttons, ["admin:users", "admin:bot", "settings:open"]);
+  assert.deepEqual(buttons, ["admin:users", "admin:bot", "settings:open", "menu:home"]);
 });
 
 test("shows a dedicated role assignment submenu with current selections and a back action", () => {
@@ -44,6 +44,7 @@ test("shows a dedicated role assignment submenu with current selections and a ba
       { text: "➕ support_agent", callback_data: "admin:userrole:3:294799661:2" },
       { text: "✅ content_editor", callback_data: "admin:userrole:4:294799661:2" },
       { text: "⬅️ Kembali", callback_data: "admin:user:294799661:verified:2" },
+      { text: "🏠 Menu Utama", callback_data: "menu:home" },
     ],
   );
 });

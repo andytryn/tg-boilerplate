@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { languageKeyboard, settingsMenuCallbacks, timeZoneKeyboard } from "./settings-menu.js";
+import {
+  adminSettingsKeyboard,
+  languageKeyboard,
+  settingsMenuCallbacks,
+  timeZoneKeyboard,
+} from "./settings-menu.js";
+
+test("adds Main Menu after Back on the Admin Panel menu", () => {
+  const keyboard = adminSettingsKeyboard("id", {
+    users: true,
+    roles: true,
+    permissions: true,
+    bot: true,
+  });
+  assert.deepEqual(
+    keyboard.inline_keyboard
+      .flat()
+      .map((button) => ("callback_data" in button ? button.callback_data : undefined)),
+    ["admin:users", "admin:roles", "admin:permissions", "admin:bot", "settings:open", "menu:home"],
+  );
+});
 
 test("orders language choices before Settings and Main Menu navigation", () => {
   const keyboard = languageKeyboard("id");
