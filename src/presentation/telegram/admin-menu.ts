@@ -32,8 +32,12 @@ async function requestCatalogInput(
 ): Promise<void> {
   const canManageCatalog =
     kind === "role"
-      ? users.canAccessRoleMenu(context.from?.id ?? 0)
-      : users.canAccessPermissionMenu(context.from?.id ?? 0);
+      ? users.canAccessRoleMenu(context.from?.id ?? 0) &&
+        (id === undefined || users.canAccessRoleDetail(context.from?.id ?? 0)) &&
+        users.hasPermission(context.from?.id ?? 0, PERMISSIONS.MENU_ROLE_INPUT)
+      : users.canAccessPermissionMenu(context.from?.id ?? 0) &&
+        (id === undefined || users.canAccessPermissionDetail(context.from?.id ?? 0)) &&
+        users.hasPermission(context.from?.id ?? 0, PERMISSIONS.MENU_PERMISSION_INPUT);
   if (!context.from || !isPrivateChat(context) || !canManageCatalog) {
     await context.answerCallbackQuery({
       text: t(languageFor(context, users), "rolePermissionManage"),
@@ -172,14 +176,20 @@ async function showUserCategories(context: Context, users: UserService): Promise
     return;
   }
   const language = users.getLanguage(context.from.id);
-  const keyboard = new InlineKeyboard()
-    .text(t(language, "activeUserTitle"), "admin:list:verified:0")
-    .text(t(language, "pendingUserTitle"), "admin:pending:0")
-    .row()
-    .text(t(language, "rejectedUserTitle"), "admin:list:rejected:0")
-    .text(t(language, "blockedUserTitle"), "admin:list:blocked:0")
-    .row()
-    .text(t(language, "back"), "admin:home");
+  const keyboard = new InlineKeyboard();
+  if (users.canAccessUserList(context.from.id, "verified")) {
+    keyboard.text(t(language, "activeUserTitle"), "admin:list:verified:0");
+  }
+  if (users.canAccessUserList(context.from.id, "pending")) {
+    keyboard.text(t(language, "pendingUserTitle"), "admin:pending:0");
+  }
+  if (users.canAccessUserList(context.from.id, "rejected")) {
+    keyboard.row().text(t(language, "rejectedUserTitle"), "admin:list:rejected:0");
+  }
+  if (users.canAccessUserList(context.from.id, "blocked")) {
+    keyboard.text(t(language, "blockedUserTitle"), "admin:list:blocked:0");
+  }
+  keyboard.row().text(t(language, "back"), "admin:home");
   addMainMenuButton(keyboard, language);
   await context.editMessageText(t(language, "userMenu"), { reply_markup: keyboard });
   await context.answerCallbackQuery();
@@ -200,14 +210,16 @@ async function showRoles(context: Context, users: UserService): Promise<void> {
     keyboard
       .text(
         `${role.name === "super_admin" ? "👑" : "🎭"} ${role.name} · ${users.countRoleMembers(context.from.id, role.id)}`,
-        `admin:roles:detail:${role.id}`,
+        users.canAccessRoleDetail(context.from.id)
+          ? `admin:roles:detail:${role.id}`
+          : "admin:roles:locked",
       )
       .row();
   }
-  keyboard
-    .text(t(language, "roleCreate"), "admin:roles:create")
-    .row()
-    .text(t(language, "back"), "admin:home");
+  if (users.hasPermission(context.from.id, PERMISSIONS.MENU_ROLE_INPUT)) {
+    keyboard.text(t(language, "roleCreate"), "admin:roles:create").row();
+  }
+  keyboard.text(t(language, "back"), "admin:home");
   addMainMenuButton(keyboard, language);
   const text =
     roles.length === 0
@@ -218,7 +230,7 @@ async function showRoles(context: Context, users: UserService): Promise<void> {
 }
 
 async function showRoleDetail(context: Context, users: UserService, roleId: number): Promise<void> {
-  if (!context.from || !isPrivateChat(context) || !users.canAccessRoleMenu(context.from.id)) {
+  if (!context.from || !isPrivateChat(context) || !users.canAccessRoleDetail(context.from.id)) {
     await context.answerCallbackQuery({
       text: t(languageFor(context, users), "rolePermissionManage"),
       show_alert: true,
@@ -226,13 +238,13 @@ async function showRoleDetail(context: Context, users: UserService, roleId: numb
     return;
   }
   const language = users.getLanguage(context.from.id);
-  const role = users.findRole(context.from.id, roleId);
+  const role = users.findRole(context.from.id, roleId, PERMISSIONS.MENU_ROLE_DETAIL);
   if (!role) {
     await context.answerCallbackQuery({ text: t(language, "roleNotFound"), show_alert: true });
     return;
   }
   const keyboard = new InlineKeyboard();
-  for (const permission of users.listPermissions(context.from.id, PERMISSIONS.MENU_ROLES)) {
+  for (const permission of users.listPermissions(context.from.id, PERMISSIONS.MENU_ROLE_DETAIL)) {
     keyboard
       .text(
         `${role.permissions.includes(permission.name) ? "✅" : "▫️"} ${permission.name}`.slice(
@@ -245,7 +257,10 @@ async function showRoleDetail(context: Context, users: UserService, roleId: numb
       )
       .row();
   }
-  if (isAssignableRoleName(role.name)) {
+  if (
+    isAssignableRoleName(role.name) &&
+    users.hasPermission(context.from.id, PERMISSIONS.MENU_ROLE_INPUT)
+  ) {
     keyboard
       .text(t(language, "roleEdit"), `admin:roles:edit:${role.id}`)
       .text(t(language, "roleDelete"), `admin:roles:delete:${role.id}`)
@@ -298,12 +313,19 @@ async function showPermissions(context: Context, users: UserService): Promise<vo
   const permissions = users.listPermissions(context.from.id);
   const keyboard = new InlineKeyboard();
   for (const permission of permissions) {
-    keyboard.text(permission.name, `admin:permissions:detail:${permission.id}`).row();
+    keyboard
+      .text(
+        permission.name,
+        users.canAccessPermissionDetail(context.from.id)
+          ? `admin:permissions:detail:${permission.id}`
+          : "admin:permissions:locked",
+      )
+      .row();
   }
-  keyboard
-    .text(t(language, "permissionCreate"), "admin:permissions:create")
-    .row()
-    .text(t(language, "back"), "admin:home");
+  if (users.hasPermission(context.from.id, PERMISSIONS.MENU_PERMISSION_INPUT)) {
+    keyboard.text(t(language, "permissionCreate"), "admin:permissions:create").row();
+  }
+  keyboard.text(t(language, "back"), "admin:home");
   addMainMenuButton(keyboard, language);
   await context.editMessageText(
     `${t(language, "permissionCrudTitle")}\n\n${permissions.map((item) => `${item.name} — ${item.description}`).join("\n")}`,
@@ -375,7 +397,11 @@ async function showUserList(
   page: number,
   answerCallback = true,
 ): Promise<void> {
-  if (!context.from || !isPrivateChat(context) || !users.canAccessUserMenu(context.from.id)) {
+  if (
+    !context.from ||
+    !isPrivateChat(context) ||
+    !users.canAccessUserList(context.from.id, status)
+  ) {
     await context.answerCallbackQuery({
       text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
       show_alert: true,
@@ -413,7 +439,11 @@ async function showPending(
   page: number,
   answerCallback = true,
 ): Promise<void> {
-  if (!context.from || !isPrivateChat(context) || !users.canAccessUserMenu(context.from.id)) {
+  if (
+    !context.from ||
+    !isPrivateChat(context) ||
+    !users.canAccessUserList(context.from.id, "pending")
+  ) {
     await context.answerCallbackQuery({
       text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
       show_alert: true,
@@ -452,7 +482,12 @@ async function showUserDetail(
   page: number,
   answerCallback = true,
 ): Promise<void> {
-  if (!context.from || !isPrivateChat(context) || !users.canAccessUserMenu(context.from.id)) {
+  if (
+    !context.from ||
+    !isPrivateChat(context) ||
+    !users.canAccessUserList(context.from.id, status) ||
+    !users.canAccessUserDetail(context.from.id)
+  ) {
     await context.answerCallbackQuery({
       text: t(context.from ? users.getLanguage(context.from.id) : "id", "accessDenied"),
       show_alert: true,
@@ -461,7 +496,7 @@ async function showUserDetail(
   }
   const language = users.getLanguage(context.from.id);
   const user = users.findByTelegramId(telegramId);
-  if (!user) {
+  if (!user || user.status !== status) {
     await context.answerCallbackQuery({ text: t(language, "userMissing"), show_alert: true });
     return;
   }
@@ -496,7 +531,7 @@ async function showUserDetail(
       .text(t(language, "unverify"), `admin:action:unverify:${telegramId}:${status}:${page}`)
       .text(t(language, "block"), `admin:action:block:${telegramId}:${status}:${page}`)
       .row();
-    if (users.isSuperAdmin(context.from.id) && telegramId !== context.from.id) {
+    if (users.canAssignUserRoles(context.from.id) && telegramId !== context.from.id) {
       keyboard.text(t(language, "roleAssign"), `admin:userroles:${telegramId}:${page}`).row();
     }
   }
@@ -535,12 +570,7 @@ async function showUserRoles(
   page: number,
   answerCallback = true,
 ): Promise<void> {
-  if (
-    !context.from ||
-    !isPrivateChat(context) ||
-    !users.canAccessUserMenu(context.from.id) ||
-    !users.isSuperAdmin(context.from.id)
-  ) {
+  if (!context.from || !isPrivateChat(context) || !users.canAssignUserRoles(context.from.id)) {
     await context.answerCallbackQuery({
       text: t(languageFor(context, users), "rolePermissionManage"),
       show_alert: true,
@@ -657,7 +687,15 @@ export function registerAdminMenu(
     const pending = pendingCatalogInputs.get(telegramId);
     if (!pending || context.message.text.startsWith("/")) return next();
     const language = users.getLanguage(telegramId);
-    if (!users.isSuperAdmin(telegramId)) {
+    const authorized =
+      pending.kind === "role"
+        ? users.canAccessRoleMenu(telegramId) &&
+          (pending.id === undefined || users.canAccessRoleDetail(telegramId)) &&
+          users.hasPermission(telegramId, PERMISSIONS.MENU_ROLE_INPUT)
+        : users.canAccessPermissionMenu(telegramId) &&
+          (pending.id === undefined || users.canAccessPermissionDetail(telegramId)) &&
+          users.hasPermission(telegramId, PERMISSIONS.MENU_PERMISSION_INPUT);
+    if (!authorized) {
       pendingCatalogInputs.delete(telegramId);
       await context.reply(t(language, "rolePermissionManage"));
       return;
@@ -707,8 +745,8 @@ export function registerAdminMenu(
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      !users.canAccessRoleMenu(context.from.id) ||
-      !users.isSuperAdmin(context.from.id)
+      !users.canAccessRoleDetail(context.from.id) ||
+      !users.hasPermission(context.from.id, PERMISSIONS.MENU_ROLE_INPUT)
     ) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
@@ -716,7 +754,11 @@ export function registerAdminMenu(
       });
       return;
     }
-    const role = users.findRole(context.from.id, Number(context.match[1]));
+    const role = users.findRole(
+      context.from.id,
+      Number(context.match[1]),
+      PERMISSIONS.MENU_ROLE_DETAIL,
+    );
     if (!role) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "roleNotFound"),
@@ -738,12 +780,7 @@ export function registerAdminMenu(
     await context.answerCallbackQuery();
   });
   bot.callbackQuery(/^admin:roles:delete:confirm:(\d+)$/, async (context) => {
-    if (
-      !context.from ||
-      !isPrivateChat(context) ||
-      !users.canAccessRoleMenu(context.from.id) ||
-      !users.isSuperAdmin(context.from.id)
-    ) {
+    if (!context.from || !isPrivateChat(context) || !users.canAccessRoleDetail(context.from.id)) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
         show_alert: true,
@@ -775,8 +812,7 @@ export function registerAdminMenu(
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      !users.canAccessPermissionMenu(context.from.id) ||
-      !users.isSuperAdmin(context.from.id)
+      !users.canAccessPermissionDetail(context.from.id)
     ) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
@@ -784,7 +820,11 @@ export function registerAdminMenu(
       });
       return;
     }
-    const permission = users.findPermission(context.from.id, Number(context.match[1]));
+    const permission = users.findPermission(
+      context.from.id,
+      Number(context.match[1]),
+      PERMISSIONS.MENU_PERMISSION_DETAIL,
+    );
     if (!permission) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "actionFailed"),
@@ -794,7 +834,7 @@ export function registerAdminMenu(
     }
     const builtIn = (Object.values(PERMISSIONS) as string[]).includes(permission.name);
     const keyboard = new InlineKeyboard();
-    if (!builtIn) {
+    if (!builtIn && users.hasPermission(context.from.id, PERMISSIONS.MENU_PERMISSION_INPUT)) {
       keyboard
         .text(
           t(users.getLanguage(context.from.id), "permissionEdit"),
@@ -817,8 +857,8 @@ export function registerAdminMenu(
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      !users.canAccessPermissionMenu(context.from.id) ||
-      !users.isSuperAdmin(context.from.id)
+      !users.canAccessPermissionDetail(context.from.id) ||
+      !users.hasPermission(context.from.id, PERMISSIONS.MENU_PERMISSION_INPUT)
     ) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
@@ -848,8 +888,8 @@ export function registerAdminMenu(
     if (
       !context.from ||
       !isPrivateChat(context) ||
-      !users.canAccessPermissionMenu(context.from.id) ||
-      !users.isSuperAdmin(context.from.id)
+      !users.canAccessPermissionDetail(context.from.id) ||
+      !users.hasPermission(context.from.id, PERMISSIONS.MENU_PERMISSION_INPUT)
     ) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
@@ -872,7 +912,7 @@ export function registerAdminMenu(
     await showUserRoles(context, users, Number(context.match[1]), Number(context.match[2]));
   });
   bot.callbackQuery(/^admin:userrole:(\d+):(\d+):(\d+)$/, async (context) => {
-    if (!context.from || !isPrivateChat(context) || !users.canAccessUserMenu(context.from.id)) {
+    if (!context.from || !isPrivateChat(context) || !users.canAssignUserRoles(context.from.id)) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
         show_alert: true,
@@ -912,7 +952,7 @@ export function registerAdminMenu(
     }
   });
   bot.callbackQuery(/^admin:roleperm:(\d+):(\d+)$/, async (context) => {
-    if (!context.from || !isPrivateChat(context) || !users.isSuperAdmin(context.from.id)) {
+    if (!context.from || !isPrivateChat(context) || !users.canAccessRoleDetail(context.from.id)) {
       await context.answerCallbackQuery({
         text: t(languageFor(context, users), "rolePermissionManage"),
         show_alert: true,
@@ -922,8 +962,12 @@ export function registerAdminMenu(
     try {
       const roleId = Number(context.match[1]);
       const permissionId = Number(context.match[2]);
-      const role = users.findRole(context.from.id, roleId);
-      const permission = users.findPermission(context.from.id, permissionId);
+      const role = users.findRole(context.from.id, roleId, PERMISSIONS.MENU_ROLE_DETAIL);
+      const permission = users.findPermission(
+        context.from.id,
+        permissionId,
+        PERMISSIONS.MENU_ROLE_DETAIL,
+      );
       if (!role || !permission) throw new Error("Unknown role permission.");
       users.setRolePermissionById(
         context.from.id,
@@ -938,6 +982,12 @@ export function registerAdminMenu(
         show_alert: true,
       });
     }
+  });
+  bot.callbackQuery("admin:permissions:locked", async (context) => {
+    await context.answerCallbackQuery({
+      text: t(languageFor(context, users), "rolePermissionManage"),
+      show_alert: true,
+    });
   });
   bot.callbackQuery("admin:roles:locked", async (context) => {
     const language = users.getLanguage(context.from?.id ?? 0);
@@ -1009,6 +1059,8 @@ export function registerAdminMenu(
         }
         if (action === "verify" || action === "reject" || action === "delete_request") {
           await showPending(context, users, page, false);
+        } else if (updatedUser.status !== requestedStatus) {
+          await showUserList(context, users, requestedStatus, page, false);
         } else {
           await showUserDetail(context, users, telegramId, updatedUser.status, page, false);
         }

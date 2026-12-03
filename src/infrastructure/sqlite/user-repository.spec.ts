@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import Database from "better-sqlite3";
 import { applyMigrationFile, applyMigrations } from "./migration-runner.js";
+import { PERMISSIONS } from "../../domain/user.js";
 import { SqliteUserRepository } from "./user-repository.js";
 
 describe("SqliteUserRepository", () => {
@@ -331,7 +332,7 @@ describe("SqliteUserRepository", () => {
       .find((permission) => permission.name === "verification:read");
     const superAdminRole = repository.listRoles().find((role) => role.name === "super_admin");
     assert.ok(panelPermission && superAdminRole);
-    assert.equal(superAdminRole.permissions.length, 15);
+    assert.equal(superAdminRole.permissions.length, Object.values(PERMISSIONS).length);
     assert.throws(
       () => repository.setRolePermissionById(superAdminRole.id, panelPermission.id, false),
       /super_admin role permissions cannot be changed/i,
@@ -380,7 +381,7 @@ describe("SqliteUserRepository", () => {
       .find((item) => item.name === "verification:verify");
     assert.ok(superAdminRole && blockPermission && panelPermission && verifyPermission);
     assert.equal(repository.countRoleMembers(superAdminRole.id), 1);
-    assert.equal(repository.listPermissions().length, 15);
+    assert.equal(repository.listPermissions().length, Object.values(PERMISSIONS).length);
     assert.deepEqual(repository.listUserRoles(200), [usersRole.id]);
     assert.equal(repository.hasPermission(200, "verification:read"), false);
     repository.setRolePermissionById(approvalRole.id, blockPermission.id, true);

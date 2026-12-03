@@ -28,3 +28,16 @@ INSERT OR IGNORE INTO permissions (name, description) VALUES
 INSERT OR IGNORE INTO permissions (name, description) VALUES
   ('admin:bot', 'Open bot controls'),
   ('settings:panel', 'Open the Settings menu');
+
+-- migration: 005-seed-independent-admin-screen-permissions
+INSERT OR IGNORE INTO permissions (name, description) VALUES
+  ('admin:users:active', 'Open the active accounts list'),
+  ('admin:users:pending', 'Open the pending verification requests list'),
+  ('admin:users:rejected', 'Open the rejected accounts list'),
+  ('admin:users:blocked', 'Open the blocked accounts list'),
+  ('admin:users:detail', 'View account details and moderation actions'),
+  ('admin:users:role-assignment', 'Manage role assignments for verified accounts'),
+  ('admin:roles:detail', 'Open role details and change role permissions'),
+  ('admin:roles:input', 'Create or edit role names and descriptions'),
+  ('admin:permissions:detail', 'Open permission details'),
+  ('admin:permissions:input', 'Create or edit permission names and descriptions');

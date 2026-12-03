@@ -113,3 +113,21 @@ SELECT roles.id, permissions.id
 FROM roles CROSS JOIN permissions
 WHERE roles.name = 'users'
   AND permissions.name IN ('settings:panel', 'settings:timezone', 'settings:language');
+
+-- migration: 010-grant-super-admin-independent-screen-permissions
+INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+SELECT roles.id, permissions.id
+FROM roles CROSS JOIN permissions
+WHERE roles.name = 'super_admin'
+  AND permissions.name IN (
+    'admin:users:active',
+    'admin:users:pending',
+    'admin:users:rejected',
+    'admin:users:blocked',
+    'admin:users:detail',
+    'admin:users:role-assignment',
+    'admin:roles:detail',
+    'admin:roles:input',
+    'admin:permissions:detail',
+    'admin:permissions:input'
+  );
