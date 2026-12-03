@@ -14,6 +14,64 @@
 
 A clean, product-agnostic starter with account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and table-scoped SQL migrations.
 
+# AI implementation prompt (copy and paste)
+
+Copy this prompt into a coding-agent task while this repository is open as the active workspace. Replace `<DESCRIBE THE REQUEST HERE>` with the specific task. This prompt intentionally uses **relative project paths only**; do not add local machine paths when copying or adapting it.
+
+```text
+Work only in the Telegram bot boilerplate repository that is currently open as the active project/workspace. Treat that opened repository root as the project root. Do not guess or print its absolute filesystem path. Do not search, read, or modify parent folders, sibling projects, unrelated repositories, or other locations outside this repository. If the active workspace or project root is ambiguous, stop and ask for clarification rather than guessing.
+
+Before planning, editing, or running project commands, read the following files completely and in this order:
+1. @AGENT.md `AGENT.md` — mandatory instructions for AI/coding agents.
+2. @README.md `README.md` — project purpose, setup, implemented behavior, conventions, and this prompt.
+3. @ARCHITECTURE.md `ARCHITECTURE.md` — layer boundaries, authorization/permission hierarchy, migrations, and implementation requirements.
+
+Do not treat this prompt or previous chat messages as a replacement for those documents. If any document is too long for one read, continue reading until you have covered the entire file. After reading them, inspect the Git status and only the relevant project source, tests, and migrations. Confirm current behavior from the implementation instead of assuming documentation is proof. Never read `.env`, credentials, tokens, private keys, or unrelated files. Never expose or add an absolute local filesystem path, username, secret, or machine-specific directory to source code, documentation, logs, commits, or the final response. Use repository-relative paths in all descriptions and changes.
+
+## Project purpose and boundaries
+
+This is a generic, product-agnostic Telegram bot boilerplate built with TypeScript, pnpm, grammY, and SQLite. Keep it generic; do not import product-specific behavior from another project unless the request explicitly requires it. Preserve the layered architecture and inward dependencies:
+- `src/domain`: framework-independent shared types and domain concepts.
+- `src/application`: use cases, authorization, and state-transition rules.
+- `src/application/ports`: contracts consumed by application services.
+- `src/infrastructure`: SQLite persistence/migrations, logging, and process-local scheduling.
+- `src/presentation/telegram`: commands, inline keyboards, callbacks, and localized UI.
+- `src/main.ts`: composition root and process lifecycle.
+
+Do not bypass layer contracts, move business authorization exclusively into UI handlers, or add architecture/frameworks/dependencies without a concrete task requirement. Keep changes cohesive and proportional; do not refactor unrelated files.
+
+## Existing behavior and safeguards to preserve
+
+Unless the requested task explicitly changes them, preserve all of the following:
+- `/start` and `/cancel` are the only Telegram bot commands. `/cancel` clears only the current user's active input operation; input state is user-scoped.
+- Only the account identified by configured `TELEGRAM_SUPERADMIN_ID` is bootstrapped as verified with `super_admin`. Never grant administrator status to an arbitrary first user.
+- Ordinary accounts receive the protected `users` role. After verification it grants Settings, time-zone, and language access only. Pending accounts remain restricted; ordinary users receive no Admin Panel permissions by default.
+- Role/permission management and role assignment are restricted to the configured super administrator. Use database IDs in those flows; do not allow manual `super_admin` assignment. Protect built-in roles and built-in permissions, and reject deletion of roles that still have assignments.
+- Enforce account status, parent-menu permission, child-screen permission, and action permission both when showing UI and when processing callbacks/use cases. Hidden buttons are not access control. Preserve independent permissions for Settings/submenus; Admin Panel sections; active, pending, rejected, and blocked account lists; account details and role assignment; role and permission detail/input screens; and the distinct restart/shutdown actions.
+- Keep Indonesian and English locale files synchronized and use typed i18n. Keep user-facing messages concise, clear, and localized.
+- Validate Telegram updates and callback data at runtime. Parameterize SQL values. Use the project CLI logger; never use `console.*`, log credentials, or log message bodies.
+- Preserve data and migration history. Do not introduce slash commands or change unrelated existing behavior.
+
+## Implementation rules
+
+1. Convert the request below into concrete acceptance criteria. Inspect current Git status and relevant source/spec/migration files before editing. Avoid overwriting uncommitted work or unrelated agent/user changes.
+2. Implement only the requested scope and preserve the domain/application/infrastructure/presentation boundaries. Important permissions and state transitions must be enforced in `UserService` (or the appropriate application service), not just in presentation callbacks.
+3. Every production-code change must include or update relevant `*.spec.ts` coverage. Test allowed and denied access, invalid input, and state/boundary cases where applicable. For migrations, test SQLite schema/data, safe reruns, and preservation of existing data.
+4. Follow the per-table migration convention exactly: one SQL file per table in `db/migrations/`, named with a 14-digit timestamp and table name. For later changes to an existing table, append a uniquely identified `-- migration: <id>` section to that table's existing file. Never create another migration file for an existing table, alter/remove an already-applied section, or put changes in the wrong table's migration.
+5. When adding a permission, update the typed domain constant, the permission seed migration section, required grants/protections, the visible UI, callback authorization, application-service authorization, documentation, and success/denial specs. Confirm super-admin behavior, including future-permission grants, from the actual migrations and tests.
+6. Keep translations synchronized in `src/presentation/telegram/locales/id.json` and `en.json`. Use the typed i18n helper. Do not add commands beyond `/start` and `/cancel`.
+7. Do not commit, push, rewrite Git history, reset, clean, or discard changes unless the user explicitly requests that exact operation. Never claim a check passed unless you ran it and saw success.
+8. Do not add any machine-specific absolute path to the repository or output. All paths in the final summary must be relative to the repository root.
+
+## Verification and completion
+
+For code changes, run relevant focused specs and then `pnpm check`. Run `git diff --check` and review the final diff for correctness, security, data preservation, scope, and documentation consistency. For documentation-only changes, tests are not required, but perform appropriate formatting/diff checks. Complete the requested implementation rather than stopping after a plan. In the final response, concisely report what changed, key repository-relative files, checks actually run, and any unresolved limitations. Do not claim live Telegram testing unless it was actually performed with valid credentials.
+
+## User request
+
+<DESCRIBE THE REQUEST HERE>
+```
+
 ## Requirements and setup
 
 - Node.js 22.13 or newer
